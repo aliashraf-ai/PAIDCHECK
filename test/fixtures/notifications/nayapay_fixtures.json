@@ -1,0 +1,40 @@
+[
+  {
+    "id": "np_incoming_positive_1",
+    "description": "PLACEHOLDER: NayaPay incoming credit",
+    "status": "PLACEHOLDER",
+    "package": "com.nayapay.app",
+    "title": "NayaPay",
+    "text": "Credited Rs 4,000.00 from Hamza Malik Reference: NP987654",
+    "expected": {
+      "should_match": true,
+      "rule_id": "np_incoming_v1",
+      "amount": "4,000.00",
+      "name": "Hamza Malik",
+      "digits": null,
+      "tid": "NP987654"
+    }
+  },
+  {
+    "id": "np_outgoing_negative",
+    "description": "PLACEHOLDER: NayaPay outgoing payment",
+    "status": "PLACEHOLDER",
+    "package": "com.nayapay.app",
+    "title": "NayaPay",
+    "text": "Sent Rs 1,500.00 to Merchant",
+    "expected": {
+      "should_match": false
+    }
+  },
+  {
+    "id": "np_otp_negative",
+    "description": "PLACEHOLDER: NayaPay OTP alert",
+    "status": "PLACEHOLDER",
+    "package": "com.nayapay.app",
+    "title": "NayaPay",
+    "text": "Your NayaPay login OTP is 5566",
+    "expected": {
+      "should_match": false
+    }
+  }
+]

@@ -1,0 +1,40 @@
+[
+  {
+    "id": "ep_incoming_positive_1",
+    "description": "PLACEHOLDER: Easypaisa incoming credit with all fields",
+    "status": "PLACEHOLDER",
+    "package": "com.easypaisa.easypaisa",
+    "title": "Easypaisa",
+    "text": "You have received Rs 3,200.50 from Bilal Hussain (03451234567). Transaction ID: EP9876543210",
+    "expected": {
+      "should_match": true,
+      "rule_id": "ep_incoming_v1",
+      "amount": "3,200.50",
+      "name": "Bilal Hussain",
+      "digits": "03451234567",
+      "tid": "EP9876543210"
+    }
+  },
+  {
+    "id": "ep_outgoing_negative",
+    "description": "PLACEHOLDER: Easypaisa outgoing — must NOT match",
+    "status": "PLACEHOLDER",
+    "package": "com.easypaisa.easypaisa",
+    "title": "Easypaisa",
+    "text": "You have sent Rs 1,000 to Ayesha Bibi. Transaction ID: EP1111111111",
+    "expected": {
+      "should_match": false
+    }
+  },
+  {
+    "id": "ep_otp_negative",
+    "description": "PLACEHOLDER: Easypaisa OTP — must NOT match",
+    "status": "PLACEHOLDER",
+    "package": "com.easypaisa.easypaisa",
+    "title": "Easypaisa",
+    "text": "Your OTP code is 9182. Valid for 5 minutes.",
+    "expected": {
+      "should_match": false
+    }
+  }
+]

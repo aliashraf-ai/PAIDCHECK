@@ -1,0 +1,40 @@
+[
+  {
+    "id": "sp_incoming_positive_1",
+    "description": "PLACEHOLDER: SadaPay incoming credit",
+    "status": "PLACEHOLDER",
+    "package": "com.sadapay.app",
+    "title": "SadaPay",
+    "text": "Received Rs 2,500.00 from Zainab Tariq TID: SP456789123",
+    "expected": {
+      "should_match": true,
+      "rule_id": "sp_incoming_v1",
+      "amount": "2,500.00",
+      "name": "Zainab Tariq",
+      "digits": null,
+      "tid": "SP456789123"
+    }
+  },
+  {
+    "id": "sp_outgoing_negative",
+    "description": "PLACEHOLDER: SadaPay outgoing transfer",
+    "status": "PLACEHOLDER",
+    "package": "com.sadapay.app",
+    "title": "SadaPay",
+    "text": "Sent Rs 500.00 to Usman Sheikh",
+    "expected": {
+      "should_match": false
+    }
+  },
+  {
+    "id": "sp_otp_negative",
+    "description": "PLACEHOLDER: SadaPay login OTP",
+    "status": "PLACEHOLDER",
+    "package": "com.sadapay.app",
+    "title": "SadaPay",
+    "text": "Your SadaPay OTP code is 4321",
+    "expected": {
+      "should_match": false
+    }
+  }
+]

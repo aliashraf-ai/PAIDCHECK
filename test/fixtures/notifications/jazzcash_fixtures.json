@@ -1,0 +1,67 @@
+[
+  {
+    "id": "jc_incoming_positive_1",
+    "description": "PLACEHOLDER: JazzCash incoming credit with all fields",
+    "status": "PLACEHOLDER",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": "JazzCash",
+    "text": "You have received Rs 1,500.00 from Ahmed Khan (03001234567). TID: ABC123456789",
+    "expected": {
+      "should_match": true,
+      "rule_id": "jc_incoming_v1",
+      "amount": "1,500.00",
+      "name": "Ahmed Khan",
+      "digits": "03001234567",
+      "tid": "ABC123456789"
+    }
+  },
+  {
+    "id": "jc_incoming_positive_2",
+    "description": "PLACEHOLDER: JazzCash incoming with Trx ID format",
+    "status": "PLACEHOLDER",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": "JazzCash",
+    "text": "You have received Rs 500 from Fatima Ali. Trx ID: XYZ987654321",
+    "expected": {
+      "should_match": true,
+      "rule_id": "jc_incoming_v1",
+      "amount": "500",
+      "name": "Fatima Ali",
+      "digits": null,
+      "tid": "XYZ987654321"
+    }
+  },
+  {
+    "id": "jc_outgoing_negative",
+    "description": "PLACEHOLDER: JazzCash outgoing — must NOT match",
+    "status": "PLACEHOLDER",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": "JazzCash",
+    "text": "You have sent Rs 2,000.00 to Hassan Raza. TID: OUT123456789",
+    "expected": {
+      "should_match": false
+    }
+  },
+  {
+    "id": "jc_otp_negative",
+    "description": "PLACEHOLDER: JazzCash OTP — must NOT match",
+    "status": "PLACEHOLDER",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": "JazzCash",
+    "text": "Your OTP is 4829. Do not share with anyone.",
+    "expected": {
+      "should_match": false
+    }
+  },
+  {
+    "id": "jc_balance_negative",
+    "description": "PLACEHOLDER: JazzCash balance alert — must NOT match",
+    "status": "PLACEHOLDER",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": "JazzCash",
+    "text": "Your balance is Rs 12,345.00",
+    "expected": {
+      "should_match": false
+    }
+  }
+]

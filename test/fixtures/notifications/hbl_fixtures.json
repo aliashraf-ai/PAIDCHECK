@@ -1,0 +1,40 @@
+[
+  {
+    "id": "hbl_incoming_positive_1",
+    "description": "PLACEHOLDER: HBL Mobile incoming transfer",
+    "status": "PLACEHOLDER",
+    "package": "com.hbl.android",
+    "title": "HBL Mobile",
+    "text": "Credited PKR 10,000.00 from Kamran Akmal Reference: HBL554433",
+    "expected": {
+      "should_match": true,
+      "rule_id": "hbl_incoming_v1",
+      "amount": "10,000.00",
+      "name": "Kamran Akmal",
+      "digits": null,
+      "tid": "HBL554433"
+    }
+  },
+  {
+    "id": "hbl_outgoing_negative",
+    "description": "PLACEHOLDER: HBL Mobile debit alert",
+    "status": "PLACEHOLDER",
+    "package": "com.hbl.android",
+    "title": "HBL Mobile",
+    "text": "Your account has been debited by Rs 3,000.00",
+    "expected": {
+      "should_match": false
+    }
+  },
+  {
+    "id": "hbl_otp_negative",
+    "description": "PLACEHOLDER: HBL Mobile OTP alert",
+    "status": "PLACEHOLDER",
+    "package": "com.hbl.android",
+    "title": "HBL Mobile",
+    "text": "Your OTP for login is 778899. Do not share.",
+    "expected": {
+      "should_match": false
+    }
+  }
+]

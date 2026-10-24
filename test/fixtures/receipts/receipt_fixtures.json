@@ -1,0 +1,32 @@
+[
+  {
+    "id": "jc_receipt_positive_1",
+    "description": "PLACEHOLDER: JazzCash receipt screenshot OCR text",
+    "status": "PLACEHOLDER",
+    "network": "jazzcash",
+    "ocr_text": "JazzCash\nTransaction Successful\n\nAmount: Rs 1,500.00\nFrom: Ahmed Khan\nTo: My Account\nTransaction ID: ABC123456789\nDate: 20/10/2026 14:30",
+    "expected": {
+      "network": "jazzcash",
+      "tid": "ABC123456789",
+      "amount_paisa": 150000,
+      "payer_name": "Ahmed Khan",
+      "payer_digits": null,
+      "receipt_time_approx": true
+    }
+  },
+  {
+    "id": "ep_receipt_positive_1",
+    "description": "PLACEHOLDER: Easypaisa receipt screenshot OCR text",
+    "status": "PLACEHOLDER",
+    "network": "easypaisa",
+    "ocr_text": "Easypaisa\nPayment Received\n\nAmount: Rs 3,200.50\nSender: Bilal Hussain\nMobile: 03451234567\nTID: EP9876543210\nDate: 20-10-2026 15:45",
+    "expected": {
+      "network": "easypaisa",
+      "tid": "EP9876543210",
+      "amount_paisa": 320050,
+      "payer_name": "Bilal Hussain",
+      "payer_digits": "03451234567",
+      "receipt_time_approx": true
+    }
+  }
+]

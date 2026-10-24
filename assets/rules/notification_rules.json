@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "packages": {
+    "com.techlogix.mobilinkcustomer": {
+      "network": "jazzcash",
+      "rules": [
+        {
+          "id": "jc_incoming_v1",
+          "status": "PLACEHOLDER",
+          "must_contain_any": ["received"],
+          "must_not_contain_any": ["sent", "OTP", "balance is", "deducted"],
+          "pattern": "(?i)received\\s+Rs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s*\\((?<digits>[\\d*]+)\\))?\\s*\\..*?(?:TID|Trx ID)[:\\s]*(?<tid>[A-Z0-9]+)"
+        }
+      ]
+    },
+    "com.easypaisa.easypaisa": {
+      "network": "easypaisa",
+      "rules": [
+        {
+          "id": "ep_incoming_v1",
+          "status": "PLACEHOLDER",
+          "must_contain_any": ["received"],
+          "must_not_contain_any": ["sent", "OTP", "balance", "deducted"],
+          "pattern": "(?i)received\\s+Rs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s*\\((?<digits>[\\d*]+)\\))?\\s*\\..*?(?:Transaction ID|TID)[:\\s]*(?<tid>[A-Z0-9]+)"
+        }
+      ]
+    },
+    "com.sadapay.app": {
+      "network": "sadapay",
+      "rules": [
+        {
+          "id": "sp_incoming_v1",
+          "status": "PLACEHOLDER",
+          "must_contain_any": ["received", "credited"],
+          "must_not_contain_any": ["sent", "OTP", "balance"],
+          "pattern": "(?i)(?:received|credited)\\s+Rs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s+(?:TID|Ref)[:\\s]*(?<tid>[A-Z0-9]+)|$)"
+        }
+      ]
+    },
+    "com.nayapay.app": {
+      "network": "nayapay",
+      "rules": [
+        {
+          "id": "np_incoming_v1",
+          "status": "PLACEHOLDER",
+          "must_contain_any": ["received", "credited"],
+          "must_not_contain_any": ["sent", "OTP", "balance"],
+          "pattern": "(?i)(?:received|credited)\\s+Rs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s+(?:Reference|Ref|TID)[:\\s]*(?<tid>[A-Z0-9]+)|$)"
+        }
+      ]
+    },
+    "com.meezan.mbl": {
+      "network": "bank_meezan",
+      "rules": [
+        {
+          "id": "mz_incoming_v1",
+          "status": "PLACEHOLDER",
+          "must_contain_any": ["credited", "received"],
+          "must_not_contain_any": ["debited", "OTP", "balance"],
+          "pattern": "(?i)(?:credited|received)\\s+(?:Rs|PKR)\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s+(?:Reference|Ref|TID)[:\\s]*(?<tid>[A-Z0-9]+)|$)"
+        }
+      ]
+    },
+    "com.hbl.android": {
+      "network": "bank_hbl",
+      "rules": [
+        {
+          "id": "hbl_incoming_v1",
+          "status": "PLACEHOLDER",
+          "must_contain_any": ["credited", "received"],
+          "must_not_contain_any": ["debited", "OTP", "balance"],
+          "pattern": "(?i)(?:credited|received)\\s+(?:Rs|PKR)\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s+(?:Reference|Ref|TID)[:\\s]*(?<tid>[A-Z0-9]+)|$)"
+        }
+      ]
+    }
+  }
+}

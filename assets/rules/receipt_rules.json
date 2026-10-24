@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "networks": {
+    "jazzcash": {
+      "detection_keywords": ["JazzCash", "Jazz Cash"],
+      "tid_labels": ["Transaction ID", "TID", "Trx ID", "Trx Id"],
+      "amount_labels": ["Amount", "Rs", "PKR"],
+      "payer_name_labels": ["From", "Sender", "Paid by"],
+      "payer_digits_labels": ["Account", "Mobile", "Phone"],
+      "date_formats": ["dd/MM/yyyy HH:mm", "dd-MM-yyyy HH:mm", "yyyy-MM-dd HH:mm:ss"],
+      "status": "PLACEHOLDER"
+    },
+    "easypaisa": {
+      "detection_keywords": ["Easypaisa", "Easy Paisa"],
+      "tid_labels": ["Transaction ID", "TID", "Trx ID", "Reference No"],
+      "amount_labels": ["Amount", "Rs", "PKR"],
+      "payer_name_labels": ["From", "Sender", "Paid by"],
+      "payer_digits_labels": ["Account", "Mobile", "Phone"],
+      "date_formats": ["dd/MM/yyyy HH:mm", "dd-MM-yyyy HH:mm"],
+      "status": "PLACEHOLDER"
+    },
+    "sadapay": {
+      "detection_keywords": ["SadaPay", "Sada Pay"],
+      "tid_labels": ["Transaction ID", "TID", "Reference"],
+      "amount_labels": ["Amount", "Rs", "PKR"],
+      "payer_name_labels": ["From", "Sender"],
+      "payer_digits_labels": ["Account"],
+      "date_formats": ["dd MMM yyyy, HH:mm", "yyyy-MM-dd HH:mm"],
+      "status": "PLACEHOLDER"
+    },
+    "nayapay": {
+      "detection_keywords": ["NayaPay", "Naya Pay"],
+      "tid_labels": ["Transaction ID", "TID", "Reference"],
+      "amount_labels": ["Amount", "Rs", "PKR"],
+      "payer_name_labels": ["From", "Sender"],
+      "payer_digits_labels": ["Account"],
+      "date_formats": ["dd MMM yyyy, HH:mm", "yyyy-MM-dd HH:mm"],
+      "status": "PLACEHOLDER"
+    },
+    "bank_meezan": {
+      "detection_keywords": ["Meezan", "Meezan Bank"],
+      "tid_labels": ["Reference No", "Ref", "Transaction ID"],
+      "amount_labels": ["Amount", "Rs", "PKR"],
+      "payer_name_labels": ["From", "Sender", "Remitter"],
+      "payer_digits_labels": ["Account"],
+      "date_formats": ["dd/MM/yyyy HH:mm:ss", "dd-MMM-yyyy HH:mm"],
+      "status": "PLACEHOLDER"
+    },
+    "bank_hbl": {
+      "detection_keywords": ["HBL", "Habib Bank"],
+      "tid_labels": ["Reference No", "Ref", "Transaction ID"],
+      "amount_labels": ["Amount", "Rs", "PKR"],
+      "payer_name_labels": ["From", "Sender", "Remitter"],
+      "payer_digits_labels": ["Account"],
+      "date_formats": ["dd/MM/yyyy HH:mm:ss", "dd-MMM-yyyy HH:mm"],
+      "status": "PLACEHOLDER"
+    }
+  }
+}
