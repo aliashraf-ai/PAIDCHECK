@@ -5,8 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../core/db/tables.dart';
-import '../../matcher/verdict.dart';
+import '../../core/models/models.dart';
 import '../kit/kit.dart';
 
 class KitGalleryScreen extends StatefulWidget {
@@ -81,7 +80,7 @@ class _KitGalleryScreenState extends State<KitGalleryScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final v in VerdictState.values)
+                      for (final v in VerdictCode.values)
                         StatusChip(
                           label: VerdictStyle.of(v).title,
                           color: VerdictStyle.of(v).color,
@@ -179,7 +178,7 @@ class _KitGalleryScreenState extends State<KitGalleryScreen> {
                       context: context,
                       removeTop: true,
                       child: VerdictHero(
-                        style: VerdictStyle.of(VerdictState.verifiedMatch),
+                        style: VerdictStyle.of(VerdictCode.verifiedMatch),
                         caption: 'Check #128 · 3:42 PM',
                       ),
                     ),

@@ -11,6 +11,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
+import '../models/enums.dart';
 import 'tables.dart';
 
 part 'database.g.dart';

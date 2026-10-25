@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
 import '../../core/money.dart';
-import '../../core/time.dart';
+import '../kit/format.dart';
 import '../../app_providers.dart';
 
 /// Raw ledger inspector, reached only from the debug tools. The real

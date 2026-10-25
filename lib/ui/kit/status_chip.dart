@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/db/tables.dart';
+import '../../core/models/models.dart';
 import 'tokens.dart';
 
 /// Fully rounded status pill. Meaning is carried by the label, colour only

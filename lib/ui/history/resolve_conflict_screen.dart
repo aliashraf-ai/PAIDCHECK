@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../core/db/tables.dart';
+import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
 

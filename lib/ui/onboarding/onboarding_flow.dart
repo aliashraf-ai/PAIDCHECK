@@ -47,7 +47,7 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
   List<bool> _business = [false, false, false];
   String _manufacturer = '';
   Timer? _splashTimer;
-  int _finishedAt = nowUtcMillis();
+  int _finishedAt = const SystemClock().nowMillis();
 
   @override
   void initState() {
@@ -93,7 +93,7 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
   Future<void> _agree() async {
     await ref
         .read(databaseProvider)
-        .setSetting('consent_given_at', '${nowUtcMillis()}');
+        .setSetting('consent_given_at', '${const SystemClock().nowMillis()}');
     await PaidCheckBridge.setConsent(true);
     if (mounted) _go(_Step.access);
   }
@@ -161,7 +161,7 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
           onCreated: (pin) async {
             await ref.read(pinServiceProvider).setPin(pin);
             if (mounted) {
-              _finishedAt = nowUtcMillis();
+              _finishedAt = const SystemClock().nowMillis();
               _go(_Step.done);
             }
           },

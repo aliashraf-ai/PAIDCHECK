@@ -4,6 +4,39 @@ library;
 import '../../core/money.dart';
 import '../../core/time.dart';
 
+int _systemNow() => const SystemClock().nowMillis();
+
+/// Epoch millis → local DateTime for display (§6: stored UTC, shown local).
+DateTime toLocalDisplay(int millis) => fromUtcMillis(millis).toLocal();
+
+/// 12 Oct 2026, 18:15.
+String formatDateTime(int millis) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final dt = toLocalDisplay(millis);
+  final hh = dt.hour.toString().padLeft(2, '0');
+  final mm = dt.minute.toString().padLeft(2, '0');
+  return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $hh:$mm';
+}
+
+/// 3 min ago, 2 hours ago; older than a week falls back to a date.
+String formatRelative(int millis, {int? now}) {
+  final diff = (now ?? _systemNow()) - millis;
+  if (diff < Span.minute) return 'just now';
+  if (diff < Span.hour) return '${diff ~/ Span.minute} min ago';
+  if (diff < Span.day) {
+    final h = diff ~/ Span.hour;
+    return '$h hour${h > 1 ? 's' : ''} ago';
+  }
+  if (diff < Span.week) {
+    final d = diff ~/ Span.day;
+    return '$d day${d > 1 ? 's' : ''} ago';
+  }
+  return formatDateTime(millis);
+}
+
 /// 250000 → "Rs 2,500", 250050 → "Rs 2,500.50". The `.00` is noise on a
 /// verdict, so it is dropped when there are no paisa.
 String formatRs(int paisa) {
@@ -39,7 +72,7 @@ String formatClock(int millis) {
 /// "Today, 3:41 PM" / "Yesterday, 7:14 PM" / "12 Oct, 6:15 PM".
 String formatDayClock(int millis, {int? nowMillis}) {
   final dt = toLocalDisplay(millis);
-  final now = toLocalDisplay(nowMillis ?? nowUtcMillis());
+  final now = toLocalDisplay(nowMillis ?? _systemNow());
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(dt.year, dt.month, dt.day);
   final diff = today.difference(day).inDays;
@@ -62,7 +95,7 @@ String formatShortDate(int millis) {
 /// "Today" / "Yesterday" / "12 Oct" — list section headings.
 String dayLabel(int millis, {int? nowMillis}) {
   final dt = toLocalDisplay(millis);
-  final now = toLocalDisplay(nowMillis ?? nowUtcMillis());
+  final now = toLocalDisplay(nowMillis ?? _systemNow());
   final diff = DateTime(now.year, now.month, now.day)
       .difference(DateTime(dt.year, dt.month, dt.day))
       .inDays;

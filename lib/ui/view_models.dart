@@ -3,24 +3,23 @@
 library;
 
 import '../core/db/database.dart';
-import '../core/db/tables.dart';
-import '../matcher/verdict.dart';
+import '../core/models/models.dart';
 
-VerdictState verdictStateOf(VerdictCode c) => switch (c) {
-      VerdictCode.verifiedMatch => VerdictState.verifiedMatch,
-      VerdictCode.likelyMatch => VerdictState.likelyMatch,
-      VerdictCode.multipleCandidates => VerdictState.multipleCandidates,
-      VerdictCode.receiptAlreadyFulfilled => VerdictState.receiptAlreadyFulfilled,
-      VerdictCode.conflictAlreadyClaimed => VerdictState.conflictAlreadyClaimed,
-      VerdictCode.predatesLedger => VerdictState.predatesLedger,
-      VerdictCode.noPaymentFound => VerdictState.noPaymentFound,
+VerdictCode verdictStateOf(VerdictCode c) => switch (c) {
+      VerdictCode.verifiedMatch => VerdictCode.verifiedMatch,
+      VerdictCode.likelyMatch => VerdictCode.likelyMatch,
+      VerdictCode.multipleCandidates => VerdictCode.multipleCandidates,
+      VerdictCode.receiptAlreadyFulfilled => VerdictCode.receiptAlreadyFulfilled,
+      VerdictCode.conflictAlreadyClaimed => VerdictCode.conflictAlreadyClaimed,
+      VerdictCode.predatesLedger => VerdictCode.predatesLedger,
+      VerdictCode.noPaymentFound => VerdictCode.noPaymentFound,
     };
 
 /// One row in History (§10.2 item 8).
 class CheckView {
   final int id;
   final int createdAt;
-  final VerdictState verdict;
+  final VerdictCode verdict;
   final CheckStatus status;
   final String? name;
   final int? amountPaisa;
@@ -107,7 +106,7 @@ typedef Row2 = (String, String);
 
 /// Everything one verdict screen needs (§9.1).
 class VerdictScreenData {
-  final VerdictState state;
+  final VerdictCode state;
   final bool holdDispatch;
   final bool mismatch;
   final bool edited;

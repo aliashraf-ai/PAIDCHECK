@@ -3,8 +3,7 @@
 library;
 
 import '../../core/db/database.dart';
-import '../../core/db/tables.dart';
-import '../../matcher/verdict.dart';
+import '../../core/models/models.dart';
 import '../view_models.dart';
 
 int _ago(Duration d) => DateTime.now().toUtc().millisecondsSinceEpoch - d.inMilliseconds;
@@ -26,7 +25,7 @@ class Sample {
   static final checkedAt = _today(15, 42);
 
   static VerdictScreenData v1() => VerdictScreenData(
-        state: VerdictState.verifiedMatch,
+        state: VerdictCode.verifiedMatch,
         checkId: 128,
         checkedAt: checkedAt,
         amountPaisa: 250000,
@@ -43,7 +42,7 @@ class Sample {
       );
 
   static VerdictScreenData v2() => VerdictScreenData(
-        state: VerdictState.likelyMatch,
+        state: VerdictCode.likelyMatch,
         checkId: 128,
         checkedAt: checkedAt,
         amountPaisa: 320000,
@@ -60,7 +59,7 @@ class Sample {
       );
 
   static VerdictScreenData v2b() => VerdictScreenData(
-        state: VerdictState.likelyMatch,
+        state: VerdictCode.likelyMatch,
         holdDispatch: true,
         checkId: 128,
         checkedAt: checkedAt,
@@ -77,7 +76,7 @@ class Sample {
       );
 
   static VerdictScreenData v3() => VerdictScreenData(
-        state: VerdictState.multipleCandidates,
+        state: VerdictCode.multipleCandidates,
         checkId: 128,
         checkedAt: checkedAt,
         amountPaisa: 150000,
@@ -96,7 +95,7 @@ class Sample {
       );
 
   static VerdictScreenData v4() => VerdictScreenData(
-        state: VerdictState.receiptAlreadyFulfilled,
+        state: VerdictCode.receiptAlreadyFulfilled,
         checkId: 128,
         checkedAt: checkedAt,
         amountPaisa: 250000,
@@ -114,7 +113,7 @@ class Sample {
       );
 
   static VerdictScreenData v5() => VerdictScreenData(
-        state: VerdictState.conflictAlreadyClaimed,
+        state: VerdictCode.conflictAlreadyClaimed,
         checkId: 128,
         checkedAt: checkedAt,
         amountPaisa: 400000,
@@ -129,7 +128,7 @@ class Sample {
       );
 
   static VerdictScreenData v6() => VerdictScreenData(
-        state: VerdictState.predatesLedger,
+        state: VerdictCode.predatesLedger,
         checkId: 128,
         checkedAt: checkedAt,
         amountPaisa: 180000,
@@ -147,7 +146,7 @@ class Sample {
       );
 
   static VerdictScreenData v7() => VerdictScreenData(
-        state: VerdictState.noPaymentFound,
+        state: VerdictCode.noPaymentFound,
         checkId: 128,
         checkedAt: checkedAt,
         amountPaisa: 600000,
@@ -162,7 +161,7 @@ class Sample {
       );
 
   static VerdictScreenData v7b() => VerdictScreenData(
-        state: VerdictState.noPaymentFound,
+        state: VerdictCode.noPaymentFound,
         mismatch: true,
         checkId: 128,
         checkedAt: checkedAt,

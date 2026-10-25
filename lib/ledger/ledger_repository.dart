@@ -2,7 +2,6 @@
 library;
 
 import '../core/db/database.dart';
-import '../core/db/tables.dart';
 import '../core/models/models.dart';
 import 'package:drift/drift.dart';
 
@@ -60,13 +59,13 @@ class LedgerRepository {
     return LedgerPayment(
       id: row.id,
       sourcePackage: row.sourcePackage,
-      network: row.network.toDbString(),
+      network: row.network,
       amountPaisa: row.amountPaisa,
       transactionId: row.transactionId,
       senderName: row.senderName,
       senderDigits: row.senderDigits,
       receivedAt: row.receivedAt,
-      status: row.status.name,
+      status: row.status,
       claimedByCheckId: row.claimedByCheckId,
     );
   }

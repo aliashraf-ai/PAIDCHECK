@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paidcheck/core/db/database.dart';
-import 'package:paidcheck/core/db/tables.dart';
+import 'package:paidcheck/core/models/models.dart';
 
 void main() {
   late PaidCheckDatabase db;

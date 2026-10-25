@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app_providers.dart';
-import '../../core/db/tables.dart';
+import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
 

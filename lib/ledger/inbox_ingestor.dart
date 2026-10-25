@@ -8,7 +8,7 @@ import 'dart:async';
 
 import '../bridge/paidcheck_channel.dart';
 import '../core/db/database.dart';
-import '../core/db/tables.dart';
+import '../core/models/models.dart';
 import '../core/money.dart';
 import '../core/names.dart';
 import '../core/time.dart';
@@ -75,7 +75,7 @@ class InboxIngestor {
           ? '$sourcePackage|$normTid'
           : '$sourcePackage|$amountPaisa|${normName ?? ''}|$receivedAt';
 
-      final now = nowUtcMillis();
+      final now = const SystemClock().nowMillis();
 
       final inserted = await _db.insertLedgerPayment(
         LedgerPaymentsCompanion(

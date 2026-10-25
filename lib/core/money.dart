@@ -4,39 +4,41 @@
 /// Never use floating point for money (§6).
 library;
 
+/// An amount with optional thousands grouping and up to two decimals.
+///
+/// Commas must be real thousands separators: western (1,500,000) or
+/// Pakistani lakh style (15,00,000). Anything else, such as "15,00", could be
+/// a decimal comma and is rejected rather than guessed (PRD §0.8).
+final _amountPattern = RegExp(
+  r'^((?:\d{1,3}(?:,\d{3})+)|(?:\d{1,2}(?:,\d{2})+,\d{3})|\d+)(?:\.(\d{1,2}))?$',
+);
+
 /// Parse a Pakistani Rupee amount string to integer paisa.
 ///
-/// Handles formats: "1,500.00", "1500", "Rs 1,500", "Rs. 1500.00", "PKR 1,500".
-/// Returns null if parsing fails or if more than one candidate amount is found.
+/// Handles "1,500.00", "1500", "Rs 1,500", "Rs. 1500.00", "PKR 1,500".
+/// Returns null when the text is not exactly one well-formed amount: empty,
+/// more than two decimals, misplaced commas, stray characters, negatives.
+/// A literal zero parses to 0; callers that need a real payment must check
+/// `> 0`.
 int? parseAmountToPaisa(String? raw) {
-  if (raw == null || raw.trim().isEmpty) return null;
+  if (raw == null) return null;
 
-  // Remove currency prefixes
-  var cleaned = raw.trim();
-  cleaned = cleaned.replaceAll(RegExp(r'^(?:Rs\.?|PKR)\s*', caseSensitive: false), '');
-  cleaned = cleaned.trim();
-
+  final cleaned = raw
+      .trim()
+      .replaceFirst(RegExp(r'^(?:Rs\.?|PKR)\s*', caseSensitive: false), '')
+      .trim();
   if (cleaned.isEmpty) return null;
 
-  // Remove commas (thousand separators)
-  cleaned = cleaned.replaceAll(',', '');
-
-  // Match a single decimal number
-  final match = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(cleaned);
+  final match = _amountPattern.firstMatch(cleaned);
   if (match == null) return null;
 
-  final wholePart = int.tryParse(match.group(1)!);
-  if (wholePart == null) return null;
+  final whole = int.tryParse(match.group(1)!.replaceAll(',', ''));
+  if (whole == null) return null;
 
-  var decimalPart = 0;
-  if (match.group(2) != null) {
-    final decStr = match.group(2)!.padRight(2, '0');
-    decimalPart = int.tryParse(decStr) ?? 0;
-  }
-
-  return wholePart * 100 + decimalPart;
+  final decimal = match.group(2);
+  final paisa = decimal == null ? 0 : int.parse(decimal.padRight(2, '0'));
+  return whole * 100 + paisa;
 }
-
 /// Format paisa as a human-readable Rs string.
 ///
 /// Example: 150000 → "Rs 1,500.00"
@@ -75,28 +77,4 @@ String _formatWithPakistaniCommas(int value) {
   }
 
   return '$buffer,$last3';
-}
-
-/// Extract all candidate amounts from a text block.
-///
-/// Returns the list of parsed paisa values. §6.6: "Reject if more than one
-/// candidate amount is found in the same field."
-List<int> extractAmountsFromText(String text) {
-  final results = <int>[];
-
-  // Match patterns like "Rs 1,500.00", "Rs.1500", "PKR 2,000"
-  final regex = RegExp(
-    r'(?:Rs\.?\s*|PKR\s*)?(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?)',
-    caseSensitive: false,
-  );
-
-  for (final match in regex.allMatches(text)) {
-    final amount = parseAmountToPaisa(match.group(0));
-    if (amount != null && amount > 0) {
-      results.add(amount);
-    }
-  }
-
-  // Deduplicate
-  return results.toSet().toList();
 }

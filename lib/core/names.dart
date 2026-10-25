@@ -52,53 +52,46 @@ bool isNameMasked(String? name) {
   return _maskChars.hasMatch(name);
 }
 
-/// Normalise digits string (§6.6).
+/// Mask runs inside a digit string, e.g. `0300****567`.
+final _digitMask = RegExp(r'[*•]+|[xX]{2,}');
+
+/// Normalise a digit string (§6.7): keep `0-9` only.
 ///
-/// Keep 0-9 only.
+/// Digits are shown "as is, possibly partial". When the string contains a
+/// mask, only what follows the last mask is a reliable suffix of the real
+/// number, so only that part is kept (`0300****567` → `567`).
+/// Fewer than 4 digits means unavailable (null).
 String? normaliseDigits(String? raw) {
   if (raw == null) return null;
 
-  final digitsOnly = raw.replaceAll(RegExp(r'[^0-9]'), '');
-
-  // If fewer than 4 digits, treated as unavailable (§6.6)
-  if (digitsOnly.length < 4) return null;
-
-  return digitsOnly;
+  final visible = raw.split(_digitMask).last;
+  final digitsOnly = visible.replaceAll(RegExp(r'[^0-9]'), '');
+  return digitsOnly.length < 4 ? null : digitsOnly;
 }
-
-/// Check if two digit strings match (§6.6).
-///
-/// Two digit strings "match" if the shorter (min length 4) is a suffix
-/// of the longer. If either has fewer than 4 digits, digits are unavailable.
-bool doDigitsMatch(String? a, String? b) {
-  final normA = normaliseDigits(a);
-  final normB = normaliseDigits(b);
-
-  // If either is unavailable, digits comparison is skipped (not a mismatch)
-  if (normA == null || normB == null) return true;
-
-  // The shorter must be a suffix of the longer
-  if (normA.length <= normB.length) {
-    return normB.endsWith(normA);
-  } else {
-    return normA.endsWith(normB);
-  }
-}
-
-/// Check if digits are available on both sides and they DON'T match.
-///
-/// Used in composite matching: "if both have digits and they don't match → not a candidate" (§9.3.7).
+/// True when both digit strings are usable (4+ digits) and the shorter is not
+/// a suffix of the longer (§6.7, §9.3 step C.7). If either side is unavailable
+/// there is nothing to compare, so this is false.
 bool doDigitsConflict(String? a, String? b) {
   final normA = normaliseDigits(a);
   final normB = normaliseDigits(b);
-
-  // If either is unavailable, no conflict
   if (normA == null || normB == null) return false;
 
-  // Both have digits — check if they match
-  if (normA.length <= normB.length) {
-    return !normB.endsWith(normA);
-  } else {
-    return !normA.endsWith(normB);
-  }
+  return normA.length <= normB.length
+      ? !normB.endsWith(normA)
+      : !normA.endsWith(normB);
+}
+
+/// Digits "match" unless both sides have them and they disagree (§6.7).
+bool doDigitsMatch(String? a, String? b) => !doDigitsConflict(a, b);
+
+/// Exact, case-insensitive name equality for composite matching (§6.7).
+///
+/// No fuzzy matching, no stripping of titles or initials. A name that is
+/// missing or masked (`*`, `•`, runs of `x`) on either side is unavailable,
+/// so this is false.
+bool namesMatchExactly(String? a, String? b) {
+  if (isNameMasked(a) || isNameMasked(b)) return false;
+  final normA = normaliseName(a);
+  final normB = normaliseName(b);
+  return normA != null && normA == normB;
 }

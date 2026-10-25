@@ -4,8 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app_providers.dart';
 import '../../core/db/database.dart';
-import '../../core/db/tables.dart';
-import '../../core/time.dart';
+import '../../core/models/models.dart';
 import '../kit/kit.dart';
 
 /// Payments (L3): the ledger. Pro sees every row; the free plan sees only

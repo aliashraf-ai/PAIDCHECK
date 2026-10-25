@@ -5,9 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../app_providers.dart';
 import '../../bridge/paidcheck_channel.dart';
 import '../../core/db/database.dart';
-import '../../core/db/tables.dart';
-import '../../core/time.dart';
-import '../../matcher/verdict.dart';
+import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
 
@@ -396,13 +394,13 @@ class _AttentionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, icon, color, tint) = switch ((check.status, check.verdict)) {
-      (CheckStatus.frozen, _) || (_, VerdictState.conflictAlreadyClaimed) => (
+      (CheckStatus.frozen, _) || (_, VerdictCode.conflictAlreadyClaimed) => (
           'Two orders, one payment',
           LucideIcons.lock,
           AppColors.conflict,
           AppColors.conflictTint,
         ),
-      (_, VerdictState.multipleCandidates) => (
+      (_, VerdictCode.multipleCandidates) => (
           '2 payments look the same',
           LucideIcons.layers,
           AppColors.multiple,

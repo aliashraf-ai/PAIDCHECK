@@ -1,73 +1,46 @@
-/// Time utilities for PaidCheck.
+/// Time primitives for PaidCheck.
 ///
-/// All timestamps are UTC epoch milliseconds.
-/// Display in device local time (PKT) (§6).
+/// All timestamps are UTC epoch milliseconds (PRD §6). Display formatting
+/// lives in the UI (`ui/kit/format.dart`); this file only has what the
+/// domain needs.
 library;
 
-/// Get current time as UTC epoch milliseconds.
-int nowUtcMillis() => DateTime.now().toUtc().millisecondsSinceEpoch;
+/// Source of "now". Domain and application code take a [Clock] (or an `int
+/// now`) instead of reading the system clock, so behaviour is testable and
+/// the matcher stays pure (§9.2).
+abstract interface class Clock {
+  /// Current time, UTC epoch milliseconds.
+  int nowMillis();
+}
 
-/// Convert epoch milliseconds to DateTime (UTC).
+/// The device clock.
+class SystemClock implements Clock {
+  const SystemClock();
+
+  @override
+  int nowMillis() => DateTime.now().toUtc().millisecondsSinceEpoch;
+}
+
+/// A clock you set by hand, for tests.
+class FixedClock implements Clock {
+  int now;
+
+  FixedClock(this.now);
+
+  @override
+  int nowMillis() => now;
+}
+
+/// Convert epoch milliseconds to a UTC [DateTime].
 DateTime fromUtcMillis(int millis) =>
     DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
 
-/// Convert epoch milliseconds to local DateTime for display.
-DateTime toLocalDisplay(int millis) =>
-    DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true).toLocal();
+/// Common spans in milliseconds.
+class Span {
+  Span._();
 
-/// Format a timestamp for display as date + time.
-String formatDateTime(int millis) {
-  final dt = toLocalDisplay(millis);
-  final months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  final day = dt.day.toString().padLeft(2, '0');
-  final month = months[dt.month - 1];
-  final year = dt.year;
-  final hour = dt.hour.toString().padLeft(2, '0');
-  final minute = dt.minute.toString().padLeft(2, '0');
-  return '$day $month $year, $hour:$minute';
-}
-
-/// Format a timestamp for display as time only.
-String formatTime(int millis) {
-  final dt = toLocalDisplay(millis);
-  final hour = dt.hour.toString().padLeft(2, '0');
-  final minute = dt.minute.toString().padLeft(2, '0');
-  return '$hour:$minute';
-}
-
-/// Format a relative time (e.g. "2 min ago", "1 hour ago").
-String formatRelative(int millis) {
-  final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-  final diff = now - millis;
-
-  if (diff < 0) return 'just now';
-
-  final seconds = diff ~/ 1000;
-  if (seconds < 60) return 'just now';
-
-  final minutes = seconds ~/ 60;
-  if (minutes < 60) return '$minutes min ago';
-
-  final hours = minutes ~/ 60;
-  if (hours < 24) return '$hours hour${hours > 1 ? 's' : ''} ago';
-
-  final days = hours ~/ 24;
-  if (days < 7) return '$days day${days > 1 ? 's' : ''} ago';
-
-  return formatDateTime(millis);
-}
-
-/// Duration constants in milliseconds.
-class Durations {
-  Durations._();
-
-  static const int oneMinuteMs = 60 * 1000;
-  static const int fiveMinutesMs = 5 * oneMinuteMs;
-  static const int fifteenMinutesMs = 15 * oneMinuteMs;
-  static const int oneHourMs = 60 * oneMinuteMs;
-  static const int oneDayMs = 24 * oneHourMs;
-  static const int oneWeekMs = 7 * oneDayMs;
+  static const int minute = 60 * 1000;
+  static const int hour = 60 * minute;
+  static const int day = 24 * hour;
+  static const int week = 7 * day;
 }

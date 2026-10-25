@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../matcher/verdict.dart';
+import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
 
@@ -83,10 +83,10 @@ class VerdictScreen extends StatelessWidget {
         : const <Widget>[];
 
     switch (data.state) {
-      case VerdictState.verifiedMatch:
+      case VerdictCode.verifiedMatch:
         return [...edited, _mainCard()];
 
-      case VerdictState.likelyMatch:
+      case VerdictCode.likelyMatch:
         return [
           ...edited,
           if (data.holdDispatch) ...[
@@ -101,7 +101,7 @@ class VerdictScreen extends StatelessWidget {
           _mainCard(),
         ];
 
-      case VerdictState.multipleCandidates:
+      case VerdictCode.multipleCandidates:
         return [
           ...edited,
           const Padding(
@@ -135,7 +135,7 @@ class VerdictScreen extends StatelessWidget {
           ),
         ];
 
-      case VerdictState.receiptAlreadyFulfilled:
+      case VerdictCode.receiptAlreadyFulfilled:
         return [
           ...edited,
           _mainCard(),
@@ -145,7 +145,7 @@ class VerdictScreen extends StatelessWidget {
           ),
         ];
 
-      case VerdictState.conflictAlreadyClaimed:
+      case VerdictCode.conflictAlreadyClaimed:
         return [
           ...edited,
           for (final o in data.orders) ...[
@@ -178,7 +178,7 @@ class VerdictScreen extends StatelessWidget {
           ],
         ];
 
-      case VerdictState.predatesLedger:
+      case VerdictCode.predatesLedger:
         return [
           ...edited,
           _mainCard(),
@@ -188,7 +188,7 @@ class VerdictScreen extends StatelessWidget {
           ),
         ];
 
-      case VerdictState.noPaymentFound:
+      case VerdictCode.noPaymentFound:
         if (data.mismatch) {
           return [
             ...edited,
@@ -297,12 +297,12 @@ class VerdictScreen extends StatelessWidget {
         );
 
     switch (data.state) {
-      case VerdictState.verifiedMatch:
+      case VerdictCode.verifiedMatch:
         return [
           primary('Confirm order', VerdictAction.confirmOrder),
           ghost('Not now', VerdictAction.notNow),
         ];
-      case VerdictState.likelyMatch:
+      case VerdictCode.likelyMatch:
         return data.holdDispatch
             ? [
                 primary('Link payment & hold order', VerdictAction.linkAndHold),
@@ -315,27 +315,27 @@ class VerdictScreen extends StatelessWidget {
                 primary('Link payment to this order', VerdictAction.linkPayment),
                 ghost('Not now', VerdictAction.notNow),
               ];
-      case VerdictState.multipleCandidates:
+      case VerdictCode.multipleCandidates:
         return [
           primary('Check again', VerdictAction.checkAgain),
           secondary('Owner: pick the payment', VerdictAction.ownerPickPayment),
         ];
-      case VerdictState.receiptAlreadyFulfilled:
+      case VerdictCode.receiptAlreadyFulfilled:
         return [
           danger('Reject screenshot', VerdictAction.rejectScreenshot),
           ghost('View original order', VerdictAction.viewOriginalOrder),
         ];
-      case VerdictState.conflictAlreadyClaimed:
+      case VerdictCode.conflictAlreadyClaimed:
         return [
           primary('Owner: choose an order', VerdictAction.ownerChooseOrder),
           ghost('Back to home', VerdictAction.backToHome),
         ];
-      case VerdictState.predatesLedger:
+      case VerdictCode.predatesLedger:
         return [
           primary('I checked — mark as used', VerdictAction.markUsed),
           ghost('Not now', VerdictAction.notNow),
         ];
-      case VerdictState.noPaymentFound:
+      case VerdictCode.noPaymentFound:
         return data.mismatch
             ? [
                 danger('Reject screenshot', VerdictAction.rejectScreenshot),

@@ -8,7 +8,7 @@
 library;
 
 import '../core/models/models.dart';
-import 'verdict.dart';
+
 
 /// The core matching function (§9.2, §9.3).
 ///
@@ -28,5 +28,5 @@ Verdict match({
 }) {
   // TODO: Implement in M3. Full algorithm in §9.3.
   // For now, return NO_PAYMENT_FOUND as the most conservative default (§0.6).
-  return const Verdict(state: VerdictState.noPaymentFound);
+  return const Verdict(code: VerdictCode.noPaymentFound);
 }

@@ -4,7 +4,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../matcher/verdict.dart';
+import '../../core/models/models.dart';
 import 'tokens.dart';
 
 class VerdictStyle {
@@ -29,13 +29,13 @@ class VerdictStyle {
   /// [amount] fills the `{amount}` slot in verdict 3's subtitle, and
   /// [mismatch] / [holdDispatch] pick the variants of verdicts 7 and 2.
   static VerdictStyle of(
-    VerdictState state, {
+    VerdictCode state, {
     String amount = 'Rs 0',
     bool mismatch = false,
     bool holdDispatch = false,
   }) {
     switch (state) {
-      case VerdictState.verifiedMatch:
+      case VerdictCode.verifiedMatch:
         return const VerdictStyle(
           color: AppColors.verified,
           tint: AppColors.verifiedTint,
@@ -44,7 +44,7 @@ class VerdictStyle {
           subtitle:
               'This exact payment arrived on this phone. Go ahead with the order.',
         );
-      case VerdictState.likelyMatch:
+      case VerdictCode.likelyMatch:
         return VerdictStyle(
           color: AppColors.likely,
           tint: AppColors.likelyTint,
@@ -54,7 +54,7 @@ class VerdictStyle {
               ? 'Large amount — confirm it in your bank app before delivering'
               : "Matched by amount and the sender's full name. Link it to this order.",
         );
-      case VerdictState.multipleCandidates:
+      case VerdictCode.multipleCandidates:
         return VerdictStyle(
           color: AppColors.multiple,
           tint: AppColors.multipleTint,
@@ -63,7 +63,7 @@ class VerdictStyle {
           subtitle:
               'Both are $amount from the same name. Check your bank app to pick the right one.',
         );
-      case VerdictState.receiptAlreadyFulfilled:
+      case VerdictCode.receiptAlreadyFulfilled:
         return const VerdictStyle(
           color: AppColors.used,
           tint: AppColors.usedTint,
@@ -72,7 +72,7 @@ class VerdictStyle {
           subtitle:
               'This payment was already used for another order. Ask the buyer for a new payment.',
         );
-      case VerdictState.conflictAlreadyClaimed:
+      case VerdictCode.conflictAlreadyClaimed:
         return const VerdictStyle(
           color: AppColors.conflict,
           tint: AppColors.conflictTint,
@@ -81,7 +81,7 @@ class VerdictStyle {
           subtitle:
               'This payment is already linked to another order. Both are on hold until the owner decides.',
         );
-      case VerdictState.predatesLedger:
+      case VerdictCode.predatesLedger:
         return const VerdictStyle(
           color: AppColors.predates,
           tint: AppColors.predatesTint,
@@ -90,7 +90,7 @@ class VerdictStyle {
           subtitle:
               "This payment is from before PaidCheck was set up, so it can't be checked here. Look in your bank app.",
         );
-      case VerdictState.noPaymentFound:
+      case VerdictCode.noPaymentFound:
         return mismatch
             ? const VerdictStyle(
                 color: AppColors.none,
