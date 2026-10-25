@@ -38,10 +38,16 @@
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
+    <!-- Package visibility (PRD 12.7): only the wallet/bank allowlist, so the
+         wallet-apps screen can tell which are installed. No blanket package query.
+         Must equal the packages in assets/rules/notification_rules.json
+         (checked by NotificationRulesTest). -->
     <queries>
-        <intent>
-            <action android:name="android.intent.action.PROCESS_TEXT"/>
-            <data android:mimeType="text/plain"/>
-        </intent>
+        <package android:name="com.techlogix.mobilinkcustomer" />
+        <package android:name="com.easypaisa.easypaisa" />
+        <package android:name="com.sadapay.app" />
+        <package android:name="com.nayapay.app" />
+        <package android:name="com.meezan.mbl" />
+        <package android:name="com.hbl.android" />
     </queries>
 </manifest>

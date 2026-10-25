@@ -1,5 +1,8 @@
-/// Wallet / bank apps PaidCheck can listen to (PRD 7.2). Package IDs must
-/// match `ParserRules.ALLOWLIST_PACKAGES` on the Kotlin side.
+/// Wallet / bank apps PaidCheck can listen to (PRD 7.2).
+///
+/// The package IDs come from `assets/rules/notification_rules.json`, the same
+/// file the Kotlin listener reads, so there is exactly one allowlist. Only
+/// display names live here.
 library;
 
 import 'dart:convert';
@@ -8,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../bridge/paidcheck_channel.dart';
+import 'rules_shape.dart';
 
 class WalletApp {
   final String package;
@@ -25,37 +29,47 @@ class WalletApp {
   });
 }
 
-const _catalog = [
-  ('com.techlogix.mobilinkcustomer', 'jazzcash', 'JazzCash', 'JC'),
-  ('com.easypaisa.easypaisa', 'easypaisa', 'Easypaisa', 'EP'),
-  ('com.sadapay.app', 'sadapay', 'SadaPay', 'SP'),
-  ('com.nayapay.app', 'nayapay', 'NayaPay', 'NP'),
-  ('com.meezan.mbl', 'bank_meezan', 'Meezan Bank', 'MB'),
-  ('com.hbl.android', 'bank_hbl', 'HBL Mobile', 'HB'),
-];
+/// Display name and two-letter badge per network id.
+const _display = <String, (String, String)>{
+  'jazzcash': ('JazzCash', 'JC'),
+  'easypaisa': ('Easypaisa', 'EP'),
+  'sadapay': ('SadaPay', 'SP'),
+  'nayapay': ('NayaPay', 'NP'),
+  'bank_meezan': ('Meezan Bank', 'MB'),
+  'bank_hbl': ('HBL Mobile', 'HB'),
+};
 
-/// Packages whose rules are all `PLACEHOLDER` are hidden in release builds
-/// (PRD 7.3 release gate); debug builds show everything.
-Future<Set<String>> _supportedPackages() async {
-  if (!kReleaseMode) return _catalog.map((c) => c.$1).toSet();
-  try {
-    final raw = await rootBundle.loadString('assets/rules/notification_rules.json');
-    final packages =
-        (jsonDecode(raw) as Map<String, dynamic>)['packages'] as Map<String, dynamic>;
-    return {
-      for (final e in packages.entries)
-        if (((e.value as Map)['rules'] as List)
-            .any((r) => (r as Map)['status'] != 'PLACEHOLDER'))
-          e.key,
-    };
-  } catch (_) {
-    return {};
-  }
+/// Name and badge for a network, with a sensible fallback for new rails.
+(String, String) walletDisplay(String network) {
+  final known = _display[network];
+  if (known != null) return known;
+  final name = network.replaceFirst('bank_', '').toUpperCase();
+  return (name, name.length >= 2 ? name.substring(0, 2) : name);
 }
+
+/// Packages shown to the owner. Release builds hide packages whose rules are
+/// all `PLACEHOLDER` (PRD 7.3 release gate); debug builds show everything.
+List<WalletPackageSpec> selectableWalletPackages(
+  List<WalletPackageSpec> all, {
+  required bool release,
+}) =>
+    release ? all.where((s) => s.hasVerifiedRule).toList() : all;
 
 /// Allowlist apps with their installed flag, ready for the wallet-apps screens.
 Future<List<WalletApp>> loadWalletApps() async {
-  final supported = await _supportedPackages();
+  List<WalletPackageSpec> specs;
+  try {
+    final rules = jsonDecode(
+      await rootBundle.loadString('assets/rules/notification_rules.json'),
+    ) as Map<String, dynamic>;
+    specs = selectableWalletPackages(
+      walletPackagesOf(rules),
+      release: kReleaseMode,
+    );
+  } catch (_) {
+    return const [];
+  }
+
   var installed = <String>{};
   try {
     installed = (await PaidCheckBridge.installedPackages())
@@ -64,14 +78,13 @@ Future<List<WalletApp>> loadWalletApps() async {
   } catch (_) {}
 
   return [
-    for (final c in _catalog)
-      if (supported.contains(c.$1))
-        WalletApp(
-          package: c.$1,
-          network: c.$2,
-          name: c.$3,
-          initials: c.$4,
-          installed: installed.contains(c.$1),
-        ),
+    for (final s in specs)
+      WalletApp(
+        package: s.package,
+        network: s.network,
+        name: walletDisplay(s.network).$1,
+        initials: walletDisplay(s.network).$2,
+        installed: installed.contains(s.package),
+      ),
   ];
 }

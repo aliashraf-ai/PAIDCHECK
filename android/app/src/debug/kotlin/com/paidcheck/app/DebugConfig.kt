@@ -15,6 +15,9 @@ object DebugConfig {
 
     const val IS_DEBUG: Boolean = true
 
+    /** Debug builds may listen to packages whose rules are still PLACEHOLDER. */
+    const val ALLOW_PLACEHOLDER_RULES: Boolean = true
+
     /**
      * Injects placeholder rules for debug packages (app itself and adb shell) (§16 M2.6b).
      */

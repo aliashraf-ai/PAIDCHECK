@@ -19,7 +19,7 @@ class NotificationParserTest {
         val rulesFile = File(projectRoot, "assets/rules/notification_rules.json")
         assertTrue("Rules file must exist at ${rulesFile.absolutePath}", rulesFile.exists())
         val rulesJson = rulesFile.readText()
-        parser = NotificationParser(rulesJson)
+        parser = NotificationParser(NotificationRules.parse(rulesJson))
     }
 
     @Test

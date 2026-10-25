@@ -5,6 +5,8 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.paidcheck.app.listener.InboxSink
+import com.paidcheck.app.listener.ParsedNotification
 
 /**
  * Native inbox database (pc_inbox.db).
@@ -12,9 +14,7 @@ import android.database.sqlite.SQLiteOpenHelper
  *
  * Privacy (§12.1): Contains ONLY parsed fields from notifications, never raw text.
  */
-class InboxStore(context: Context) : SQLiteOpenHelper(
-    context, DATABASE_NAME, null, DATABASE_VERSION
-) {
+class InboxStore(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION), InboxSink {
     companion object {
         const val DATABASE_NAME = "pc_inbox.db"
         const val DATABASE_VERSION = 1
@@ -43,6 +43,18 @@ class InboxStore(context: Context) : SQLiteOpenHelper(
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Schema migrations for pc_inbox.db
     }
+
+    /** Stores exactly the parsed fields: no raw text, no balance, nothing else (PRD 12.1). */
+    override fun insert(payment: ParsedNotification): Long = insert(
+        sourcePackage = payment.sourcePackage,
+        network = payment.network,
+        amountRaw = payment.amountRaw,
+        transactionId = payment.transactionId,
+        senderName = payment.senderName,
+        senderDigits = payment.senderDigits,
+        receivedAt = payment.receivedAt,
+        ruleId = payment.ruleId,
+    )
 
     fun insert(
         sourcePackage: String,

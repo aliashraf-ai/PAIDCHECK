@@ -32,3 +32,38 @@ Branch: `refactor/architecture-pass` · Baseline commit: `6afedd5`
 **Deferred** — the drift `ScreenshotChecks` table still lacks `parent_check_id` / `counted` (module 3). `LedgerPayment.network` for receipts uses the closed `PaymentNetwork` enum; an unknown bank maps to `unknown` rather than failing (see Decisions).
 
 ---
+
+## 2. notification parser (+ listener filter, inbox, rule files) — PASS
+
+**Was wrong**
+- **No consent gate at all.** The listener read extras and parsed before any consent check; the Dart `setConsent` had no native handler (PRD 7.1 step 1, 12.5).
+- **Simulator in release.** `simulateNotification` / `postNotification` were handled in the main source set: a release build accepted fake notifications over the channel, bypassed consent, and echoed parsed fields back (PRD 16.3, 16.4).
+- **Not testable without Android.** `NotificationParser` took a `Context` and called `DebugConfig` in its constructor; the listener service held all the logic.
+- Raw text was read from the notification *before* the allowlist/deny checks, and `toString()` on the parsed result would print amounts/TIDs.
+- Parse errors incremented a counter only; no package/length/format mask as the PRD requires.
+- Deny list was missing `com.truecaller`. Enabled-packages setting was trusted as-is (a bad value could widen what is read). No release gate for PLACEHOLDER rules (PRD 7.3).
+- Two copies of the allowlist (Kotlin `ParserRules`, Dart `allowlist.dart`) that could drift from the rule file.
+- No `<queries>` for the allowlist, so on Android 11+ `installedPackages` returned nothing; the manifest still had the template's PROCESS_TEXT query.
+- Rule shape validation did not check `status`, pattern compilation or the required `amount` group, and was welded to `rootBundle`.
+- No catch-up of notifications already in the shade when the listener reconnects (PRD 7.1).
+
+**Changed**
+- Kotlin split into pure classes (`NotificationRules`, `NotificationParser`, `FormatMask`/`ParseErrorSink`, `DenyList`, `WalletPackagePolicy`, `NotificationPipeline` with `ConsentStore`/`InboxSink`/`PaymentRecordedListener` interfaces) and a thin Android adapter (`PaidCheckListenerService`, `ListenerComponents`). The notification text is behind a lazy `read()`, only called after consent and the package policy pass.
+- Policy order: deny list → debug packages → rule-file allowlist → release placeholder gate → owner selection. No saved selection means nothing is listened to.
+- `setConsent` implemented natively (`SharedPrefsConsentStore`). Catch-up of `activeNotifications` on connect.
+- Simulator handlers moved to `DebugBridge` (debug source set only; release/profile have a no-op stub). It now runs through the real pipeline and reports only a boolean.
+- `ParsedNotification`, `PostedNotification`, `NotificationText` have redacted `toString`.
+- `ParserRules.kt` deleted. The rule file is now the single allowlist for both runtimes (`walletPackagesOf` in Dart, `NotificationRules.walletPackages` in Kotlin). `<queries>` lists exactly those packages; the template query was removed.
+- Dart: `core/rules_shape.dart` (pure) validates version, status (`PLACEHOLDER`/`VERIFIED`), compilable pattern, required `amount` group; `rules_validator.dart` is now a thin loader.
+
+**Tests added**
+- Kotlin (now 36, all green): `NotificationPipelineTest` (nothing read before consent, deny list incl. default SMS app, user selection can't widen, placeholder gate, outgoing/OTP/promo not recorded, consent withdrawal, balance in raw text never reaches storage, parse-miss reports no content, redacted `toString`), `NotificationRulesTest` (wallet set, debug packages not wallets, verified gate, broken pattern, shipped rules have positive+negative fixtures per package, manifest `<queries>` == allowlist), `DenyListAndMaskTest`, `InboxSchemaTest` (inbox columns pinned; no column can hold raw text or a balance). The original fixture and privacy-lint tests still pass.
+- Dart: `rules_shape_test.dart` (12 tests).
+
+**Verified** `:app:testDebugUnitTest` green; `:app:compileReleaseKotlin` and `:app:compileProfileKotlin` compile with the stubs.
+
+**Deferred**
+- Real (VERIFIED) rules wait for the field test (PRD 15): until then release builds listen to nothing, which is the PRD's intended gate.
+- `FLAG_SECURE` and `setSecure` bridge come with the UI module.
+
+---

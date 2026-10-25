@@ -6,9 +6,10 @@ import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
 import com.paidcheck.app.inbox.InboxStore
-import com.paidcheck.app.listener.NotificationParser
+import com.paidcheck.app.DebugBridge
+import com.paidcheck.app.listener.ListenerComponents
 import com.paidcheck.app.listener.PaidCheckListenerService
-import com.paidcheck.app.listener.ParserRules
+import com.paidcheck.app.listener.SharedPrefsConsentStore
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -23,11 +24,10 @@ object PaidCheckChannel {
 
     private var eventSink: EventChannel.EventSink? = null
     private var inboxStore: InboxStore? = null
-    private var parser: NotificationParser? = null
 
     fun configure(flutterEngine: FlutterEngine, context: Context) {
         val appContext = context.applicationContext
-        inboxStore = InboxStore(appContext)
+        inboxStore = ListenerComponents.inboxStore(appContext)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -93,7 +93,9 @@ object PaidCheckChannel {
                     "installedPackages" -> {
                         val pm = appContext.packageManager
                         val installedList = mutableListOf<Map<String, String>>()
-                        for ((pkg, network) in ParserRules.ALLOWLIST_PACKAGES) {
+                        val rules = ListenerComponents.loadRules(appContext)
+                        for (pkg in rules.walletPackages) {
+                            val network = rules.networkOf(pkg) ?: "unknown"
                             try {
                                 val info = pm.getApplicationInfo(pkg, 0)
                                 val label = pm.getApplicationLabel(info).toString()
@@ -123,93 +125,15 @@ object PaidCheckChannel {
                         result.success(true)
                     }
 
-                    "simulateNotification" -> {
-                        // Debug simulation companion (§15.3, §16 M2)
-                        val pkg = call.argument<String>("package") ?: ""
-                        val title = call.argument<String>("title")
-                        val text = call.argument<String>("text") ?: ""
-                        val timestamp = (call.argument<Number>("timestamp")?.toLong())
-                            ?: System.currentTimeMillis()
-
-                        // Check deny list
-                        if (ParserRules.isDenied(appContext, pkg)) {
-                            result.success(
-                                mapOf(
-                                    "matched" to false,
-                                    "reason" to "Package is denied (messaging/SMS app)"
-                                )
-                            )
-                            return@setMethodCallHandler
-                        }
-
-                        // Lazy load parser
-                        val p = parser ?: try {
-                            NotificationParser(appContext).also { parser = it }
-                        } catch (e: Exception) {
-                            result.error("PARSER_INIT_ERROR", e.message, null)
-                            return@setMethodCallHandler
-                        }
-
-                        val parsed = p.parse(
-                            packageName = pkg,
-                            title = title,
-                            text = text,
-                            postTime = timestamp
-                        )
-
-                        if (parsed != null) {
-                            // Insert into pc_inbox.db
-                            val rowId = inboxStore?.insert(
-                                sourcePackage = parsed.sourcePackage,
-                                network = parsed.network,
-                                amountRaw = parsed.amountRaw,
-                                transactionId = parsed.transactionId,
-                                senderName = parsed.senderName,
-                                senderDigits = parsed.senderDigits,
-                                receivedAt = parsed.receivedAt,
-                                ruleId = parsed.ruleId
-                            ) ?: -1L
-
-                            val now = System.currentTimeMillis()
-                            appContext.getSharedPreferences("paidcheck_listener", Context.MODE_PRIVATE)
-                                .edit()
-                                .putLong("last_payment_seen_at", now)
-                                .apply()
-
-                            notifyInboxUpdated()
-
-                            result.success(
-                                mapOf(
-                                    "matched" to true,
-                                    "inbox_id" to rowId,
-                                    "network" to parsed.network,
-                                    "amount_raw" to parsed.amountRaw,
-                                    "transaction_id" to parsed.transactionId,
-                                    "sender_name" to parsed.senderName,
-                                    "sender_digits" to parsed.senderDigits,
-                                    "rule_id" to parsed.ruleId,
-                                    "received_at" to parsed.receivedAt
-                                )
-                            )
-                        } else {
-                            result.success(
-                                mapOf(
-                                    "matched" to false,
-                                    "reason" to "Notification text did not match any credit rule"
-                                )
-                            )
-                        }
-                    }
-
-                    "postNotification" -> {
-                        val title = call.argument<String>("title") ?: "PaidCheck"
-                        val text = call.argument<String>("text") ?: ""
-                        val posted = com.paidcheck.app.DebugSimulator.postNotification(appContext, title, text)
-                        result.success(posted)
+                    "setConsent" -> {
+                        // Mirrors Dart's consent flag; the listener reads nothing until true (PRD 7.1).
+                        SharedPrefsConsentStore(appContext).set(call.arguments as? Boolean ?: false)
+                        result.success(null)
                     }
 
                     else -> {
-                        result.notImplemented()
+                        // Simulator methods exist only in debug builds (DebugBridge).
+                        if (!DebugBridge.handle(call, result, appContext)) result.notImplemented()
                     }
                 }
             }
