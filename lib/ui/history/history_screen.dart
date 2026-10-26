@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../app_providers.dart';
+import '../../state/providers.dart';
 import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
@@ -77,7 +77,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(checksProvider);
-    final all = (async.asData?.value ?? const []).map(CheckView.fromRow).toList();
+    final all = (async.asData?.value ?? const []).map(CheckView.fromCheck).toList();
 
     if (async.hasValue && all.isEmpty) {
       return ScreenFrame(

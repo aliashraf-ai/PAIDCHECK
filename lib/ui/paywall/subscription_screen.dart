@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../app_providers.dart';
+import '../../state/providers.dart';
 import '../kit/kit.dart';
 import 'paywall_screen.dart';
 

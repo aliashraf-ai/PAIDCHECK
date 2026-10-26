@@ -2,7 +2,6 @@
 /// imported from release code paths (the gallery is behind `kDebugMode`).
 library;
 
-import '../../core/db/database.dart';
 import '../../core/models/models.dart';
 import '../view_models.dart';
 
@@ -173,7 +172,7 @@ class Sample {
 
   // ─── History / Payments rows ───
 
-  static ScreenshotCheckRow _check({
+  static ScreenshotCheck _check({
     required int id,
     required int at,
     required VerdictCode verdict,
@@ -185,7 +184,7 @@ class Sample {
     String? note,
     int? evaluated,
   }) =>
-      ScreenshotCheckRow(
+      ScreenshotCheck(
         id: id,
         createdAt: at,
         imageSha256: 'sample$id',
@@ -200,7 +199,7 @@ class Sample {
         lastEvaluatedAt: evaluated ?? at,
       );
 
-  static List<ScreenshotCheckRow> checks() => [
+  static List<ScreenshotCheck> checks() => [
         _check(
           id: 128,
           at: _today(15, 41),
@@ -263,7 +262,7 @@ class Sample {
         ),
       ];
 
-  static LedgerPaymentRow _pay(
+  static LedgerPayment _pay(
     int id,
     String name,
     PaymentNetwork net,
@@ -271,19 +270,17 @@ class Sample {
     int at,
     PaymentStatus status,
   ) =>
-      LedgerPaymentRow(
+      LedgerPayment(
         id: id,
         sourcePackage: 'sample',
         network: net,
         amountPaisa: amount,
         senderName: name,
         receivedAt: at,
-        ingestedAt: at,
         status: status,
-        dedupeKey: 'sample$id',
       );
 
-  static List<LedgerPaymentRow> payments() => [
+  static List<LedgerPayment> payments() => [
         _pay(1, 'ayesha khan', PaymentNetwork.jazzcash, 250000, _today(15, 41), PaymentStatus.fulfilled),
         _pay(2, 'bilal ahmed', PaymentNetwork.bankMeezan, 320000, _today(15, 48), PaymentStatus.claimed),
         _pay(3, 'hira siddiqui', PaymentNetwork.bankHbl, 1200000, _today(16, 10), PaymentStatus.unclaimed),

@@ -3,19 +3,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paidcheck/core/db/database.dart';
 import 'package:paidcheck/core/models/models.dart';
+import 'package:paidcheck/bridge/inbox_port.dart';
 import 'package:paidcheck/ledger/inbox_ingestor.dart';
+import 'package:paidcheck/ledger/ledger_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late PaidCheckDatabase db;
   late InboxIngestor ingestor;
+  late LedgerRepository ledger;
   final List<int> acknowledgedIds = [];
   List<Map<String, dynamic>> mockInboxRows = [];
 
   setUp(() {
     db = PaidCheckDatabase.forTesting(NativeDatabase.memory());
-    ingestor = InboxIngestor(db);
+    ledger = DriftLedgerRepository(db);
+    ingestor = InboxIngestor(inbox: const ChannelInboxPort(), ledger: ledger);
     acknowledgedIds.clear();
     mockInboxRows.clear();
 
@@ -70,7 +74,7 @@ void main() {
       expect(count, 2);
       expect(acknowledgedIds, [1, 2]);
 
-      final payments = await db.getAllPayments();
+      final payments = await ledger.all();
       expect(payments.length, 2);
 
       final p1 = payments.firstWhere((p) => p.transactionId == 'ABC123456789');
@@ -79,7 +83,8 @@ void main() {
       expect(p1.senderDigits, '03001234567');
       expect(p1.network, PaymentNetwork.jazzcash);
       expect(p1.status, PaymentStatus.unclaimed);
-      expect(p1.dedupeKey, 'com.techlogix.mobilinkcustomer|ABC123456789');
+      final keys = (await db.select(db.ledgerPayments).get()).map((r) => r.dedupeKey);
+      expect(keys, contains('com.techlogix.mobilinkcustomer|ABC123456789'));
     });
 
     test('deduplicates identical payments without re-inserting (§6.1, §7.4)', () async {
@@ -123,7 +128,7 @@ void main() {
       expect(count2, 0); // Duplicate not inserted
       expect(acknowledgedIds, [2]); // But acknowledged to clear inbox
 
-      final allPayments = await db.getAllPayments();
+      final allPayments = await ledger.all();
       expect(allPayments.length, 1); // Still exactly one entry
     });
 
@@ -146,7 +151,7 @@ void main() {
       expect(count, 0);
       expect(acknowledgedIds, [99]); // Bad row cleared
 
-      final payments = await db.getAllPayments();
+      final payments = await ledger.all();
       expect(payments.isEmpty, true);
     });
   });

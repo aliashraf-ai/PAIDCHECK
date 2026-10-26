@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../bridge/paidcheck_channel.dart';
-import '../../ledger/inbox_ingestor.dart';
-import '../../app_providers.dart';
+import '../../state/providers.dart';
 import '../ledger/ledger_screen.dart';
 
 /// Debug-only Notification Simulator screen (§15.3, §16 M2).
@@ -178,9 +177,7 @@ class _NotificationSimulatorScreenState
       );
 
       // 2. Ingest into Dart ledger
-      final db = ref.read(databaseProvider);
-      final ingestor = InboxIngestor(db);
-      final count = await ingestor.drain();
+      final count = await ref.read(inboxIngestorProvider).drain();
 
       if (mounted) {
         setState(() {

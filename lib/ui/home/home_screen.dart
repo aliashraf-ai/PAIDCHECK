@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../app_providers.dart';
+import '../../state/providers.dart';
 import '../../bridge/paidcheck_channel.dart';
-import '../../core/db/database.dart';
 import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
@@ -35,7 +34,7 @@ class HomeScreen extends ConsumerWidget {
 
     final stats = _Stats.from(payments, checks);
     final attention = checks
-        .map(CheckView.fromRow)
+        .map(CheckView.fromCheck)
         .where((c) => c.needsAction)
         .take(4)
         .toList();
@@ -104,8 +103,8 @@ class _Stats {
   const _Stats(this.confirmedToday, this.receivedTodayPaisa, this.needAction);
 
   factory _Stats.from(
-    List<LedgerPaymentRow> payments,
-    List<ScreenshotCheckRow> checks,
+    List<LedgerPayment> payments,
+    List<ScreenshotCheck> checks,
   ) {
     final now = DateTime.now();
     bool today(int ms) {
@@ -120,7 +119,7 @@ class _Stats {
       payments
           .where((p) => today(p.receivedAt))
           .fold(0, (sum, p) => sum + p.amountPaisa),
-      checks.where((c) => CheckView.fromRow(c).needsAction).length,
+      checks.where((c) => CheckView.fromCheck(c).needsAction).length,
     );
   }
 }

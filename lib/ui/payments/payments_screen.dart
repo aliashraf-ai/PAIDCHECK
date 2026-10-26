@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../app_providers.dart';
-import '../../core/db/database.dart';
+import '../../state/providers.dart';
 import '../../core/models/models.dart';
 import '../kit/kit.dart';
 
@@ -22,7 +21,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
   static const _filters = ['All', 'Not linked', 'Linked', 'Confirmed'];
   int _filter = 0;
 
-  bool _matches(LedgerPaymentRow p) => switch (_filter) {
+  bool _matches(LedgerPayment p) => switch (_filter) {
         1 => p.status == PaymentStatus.unclaimed,
         2 => p.status == PaymentStatus.claimed,
         3 => p.status == PaymentStatus.fulfilled,
@@ -193,7 +192,7 @@ class _LockedCard extends StatelessWidget {
 }
 
 class _PaymentRow extends StatelessWidget {
-  final LedgerPaymentRow payment;
+  final LedgerPayment payment;
 
   const _PaymentRow({required this.payment});
 

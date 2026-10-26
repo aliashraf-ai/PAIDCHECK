@@ -6,23 +6,6 @@ import com.paidcheck.app.DebugConfig
 import com.paidcheck.app.bridge.PaidCheckChannel
 import com.paidcheck.app.inbox.InboxStore
 
-/** Consent flag mirrored from Dart's `setConsent` (PRD 5.1). Off until the owner agrees. */
-class SharedPrefsConsentStore(context: Context) : ConsentStore {
-    private val prefs = context.applicationContext
-        .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    override fun isGiven(): Boolean = prefs.getBoolean(KEY, false)
-
-    override fun set(given: Boolean) {
-        prefs.edit().putBoolean(KEY, given).apply()
-    }
-
-    private companion object {
-        const val PREFS = "paidcheck_consent"
-        const val KEY = "consent_given"
-    }
-}
-
 /**
  * Android wiring for the listener pipeline: SharedPreferences, assets, the
  * native inbox. Everything with logic lives in the pure classes it builds.

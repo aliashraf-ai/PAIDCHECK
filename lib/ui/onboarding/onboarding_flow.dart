@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app_providers.dart';
+import '../../state/providers.dart';
 import '../../bridge/paidcheck_channel.dart';
 import '../../core/time.dart';
 import 'create_pin_screen.dart';
@@ -91,10 +91,7 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
   }
 
   Future<void> _agree() async {
-    await ref
-        .read(databaseProvider)
-        .setSetting('consent_given_at', '${const SystemClock().nowMillis()}');
-    await PaidCheckBridge.setConsent(true);
+    await ref.read(settingsProvider.notifier).giveConsent();
     if (mounted) _go(_Step.access);
   }
 

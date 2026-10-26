@@ -12,6 +12,8 @@ import '../models/enums.dart';
 ///
 /// Stores parsed payment data from wallet/bank notifications.
 @DataClassName('LedgerPaymentRow')
+@TableIndex(name: 'idx_ledger_received_at', columns: {#receivedAt})
+@TableIndex(name: 'idx_ledger_tid', columns: {#transactionId})
 class LedgerPayments extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get sourcePackage => text()();
@@ -30,9 +32,18 @@ class LedgerPayments extends Table {
 
 /// Screenshot checks table (§6.2).
 @DataClassName('ScreenshotCheckRow')
+@TableIndex(name: 'idx_checks_image_sha', columns: {#imageSha256})
+@TableIndex(name: 'idx_checks_status', columns: {#status})
+@TableIndex(name: 'idx_checks_created_at', columns: {#createdAt})
 class ScreenshotChecks extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get createdAt => integer()();
+
+  /// Set when this check was created by editing an earlier one (§8.4).
+  IntColumn get parentCheckId => integer().nullable().references(ScreenshotChecks, #id)();
+
+  /// True if it used a free check (false for Pro and for rechecks).
+  BoolColumn get counted => boolean().withDefault(const Constant(false))();
   TextColumn get imageSha256 => text()();
   TextColumn get receiptNetwork => text().nullable()();
   TextColumn get receiptTid => text().nullable()();
@@ -43,6 +54,7 @@ class ScreenshotChecks extends Table {
   BoolColumn get fieldsEdited => boolean().withDefault(const Constant(false))();
   TextColumn get verdict => textEnum<VerdictCode>()();
   TextColumn get verdictReason => text().nullable()();
+  BoolColumn get holdDispatch => boolean().withDefault(const Constant(false))();
   IntColumn get matchedPaymentId => integer().nullable().references(LedgerPayments, #id)();
   TextColumn get candidatePaymentIds => text().nullable()();
   TextColumn get status => textEnum<CheckStatus>().withDefault(Constant(CheckStatus.open.name))();

@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'app_providers.dart';
+import 'state/providers.dart';
 import 'core/rules_validator.dart';
 import 'ui/kit/tokens.dart';
 import 'ui/onboarding/onboarding_flow.dart';
 import 'ui/onboarding/onboarding_screens.dart' show SplashScreen;
 import 'ui/shell/app_shell.dart';
-
-export 'app_providers.dart' show databaseProvider;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

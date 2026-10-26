@@ -66,4 +66,41 @@ Branch: `refactor/architecture-pass` · Baseline commit: `6afedd5`
 - Real (VERIFIED) rules wait for the field test (PRD 15): until then release builds listen to nothing, which is the PRD's intended gate.
 - `FLAG_SECURE` and `setSecure` bridge come with the UI module.
 
+### Module 2 re-review (scoped pass) — one line per issue
+
+- Parser language: PRD §5/§7.1 puts it in Kotlin (listener runs without the Flutter engine), so "pure Dart" was not applied; the parser is pure Kotlin with no Android types. Logged under Decisions for Ali to confirm.
+- No consent gate before reading notifications: fixed (`ConsentStore`, text read lazily only after consent and package policy pass).
+- Parser took a `Context` and called `DebugConfig`: fixed (`NotificationParser(rules, errors)`, no Android types).
+- Parse misses were only counted: fixed (package, length and format mask only, via `ParseErrorSink`; the single `Log.w` has no content).
+- Raw text could reach `toString()`/logs: fixed (`ParsedNotification`, `PostedNotification`, `NotificationText` are redacted).
+- SMS/messaging filter: fixed (deny list incl. `com.truecaller` and the default SMS app, checked first, intersected with the rule-file allowlist; user selection can't widen it).
+- Simulator reachable in release: fixed (moved to debug-only `DebugBridge`).
+- Two allowlists that could drift: fixed (rule file is the single source for Kotlin and Dart; manifest `<queries>` checked against it).
+- `ListenerComponents.kt` did two jobs (wiring + consent store): fixed this pass (`SharedPrefsConsentStore.kt` split out).
+- File size: all module 2 files are under 110 lines.
+- Tests: no new tests this pass. Already present from the first pass: `a balance in the raw text never reaches storage`, `messaging and SMS apps are never read even with consent and a user selection`, `InboxSchemaTest`.
+- Verification: `flutter analyze` clean; `flutter test` 242 passed; `:app:testDebugUnitTest` BUILD SUCCESSFUL.
+
+**Module 2: parser — DONE**
+
+---
+
+## 3. ledger storage — scoped pass
+
+Checked the earlier partial work first (schema v2, migration, repositories, `test/data/*`); kept it and finished the gaps. One line per issue:
+
+- `screenshot_checks` lacked `parent_check_id`, `counted` (and `hold_dispatch`) vs PRD §6.2: fixed earlier with a real v1→v2 migration (`addColumn` + indices, data kept; no drop-and-recreate). Verified by `schema_migration_test.dart` (exact PRD column lists for all 5 tables, and a v1 database with rows migrated in place).
+- Repositories were concrete drift classes, so state could depend on drift: fixed. Interfaces (`LedgerRepository`, `CheckRepository`, `UsedReceiptRepository`, `ConflictRepository`, `SettingsRepository`, `LifecycleRepository`) now live in the domain (`core/models/repositories.dart`, no drift import); drift implementations are `Drift*Repository`; `state/data_providers.dart` is the only file that builds them.
+- UI/state touching the database: none found; now enforced by an architecture test (UI and state may not import drift, `core/db/`, or the drift repositories).
+- `PaidCheckDatabase` did two jobs (schema/migration and "delete all"): the wipe moved into `DriftLifecycleRepository.deleteAll`.
+- Ingestor swallowed all insert errors and could ack (and lose) payments: fixed earlier (`insertIfNew` rethrows; ack only what committed).
+- Ledger content: `ledger_payments` holds only the PRD §6.1 columns (amount, TID, sender name/digits, time, ids, status, dedupe key). No raw text or balance column exists; pinned by the schema test.
+- Local Pro/free-check flags in plain settings (PRD §13.1 forbids): removed in the migration.
+- File size: all module 3 files are under 150 lines (generated `database.g.dart` excluded).
+- Tests this pass: 1 new (`data access goes through repository interfaces`, 2 assertions). Earlier pass already added the schema, migration, repository, retention and ingestor tests.
+- Verification: `flutter analyze` clean; `flutter test` 244 passed.
+- Deferred: `PaidCheckBridge` (`lib/bridge/`) is one static class covering inbox, listener status, battery, packages and consent; splitting it means changing call sites in `ui/` and `state/`, which belong to modules 7 and 8.
+
+**Module 3: ledger storage — DONE**
+
 ---

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../app_providers.dart';
+import '../../core/models/models.dart';
+import '../../state/providers.dart';
 import '../../bridge/paidcheck_channel.dart';
 import '../gallery/design_gallery.dart';
 import '../kit/kit.dart';
@@ -15,15 +16,6 @@ import '../verdict/owner_pin_sheet.dart';
 import 'matching_rules_screen.dart';
 import 'privacy_data_screen.dart';
 import 'wallet_apps_screen.dart';
-
-/// Whether battery exemption is still to do (true) — drives the Battery row.
-final batteryOptimisedProvider = FutureProvider.autoDispose<bool>((ref) async {
-  try {
-    return await PaidCheckBridge.isBatteryOptimised();
-  } catch (_) {
-    return true;
-  }
-});
 
 /// Settings (S1). Anything that changes matching, wallet apps or the PIN
 /// asks for the Owner PIN first (§10.2 item 11).

@@ -33,6 +33,35 @@ class $ScreenshotChecksTable extends ScreenshotChecks
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _parentCheckIdMeta = const VerificationMeta(
+    'parentCheckId',
+  );
+  @override
+  late final GeneratedColumn<int> parentCheckId = GeneratedColumn<int>(
+    'parent_check_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES screenshot_checks (id)',
+    ),
+  );
+  static const VerificationMeta _countedMeta = const VerificationMeta(
+    'counted',
+  );
+  @override
+  late final GeneratedColumn<bool> counted = GeneratedColumn<bool>(
+    'counted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("counted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _imageSha256Meta = const VerificationMeta(
     'imageSha256',
   );
@@ -144,6 +173,21 @@ class $ScreenshotChecksTable extends ScreenshotChecks
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _holdDispatchMeta = const VerificationMeta(
+    'holdDispatch',
+  );
+  @override
+  late final GeneratedColumn<bool> holdDispatch = GeneratedColumn<bool>(
+    'hold_dispatch',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("hold_dispatch" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _matchedPaymentIdMeta = const VerificationMeta(
     'matchedPaymentId',
   );
@@ -205,6 +249,8 @@ class $ScreenshotChecksTable extends ScreenshotChecks
   List<GeneratedColumn> get $columns => [
     id,
     createdAt,
+    parentCheckId,
+    counted,
     imageSha256,
     receiptNetwork,
     receiptTid,
@@ -215,6 +261,7 @@ class $ScreenshotChecksTable extends ScreenshotChecks
     fieldsEdited,
     verdict,
     verdictReason,
+    holdDispatch,
     matchedPaymentId,
     candidatePaymentIds,
     status,
@@ -243,6 +290,21 @@ class $ScreenshotChecksTable extends ScreenshotChecks
       );
     } else if (isInserting) {
       context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('parent_check_id')) {
+      context.handle(
+        _parentCheckIdMeta,
+        parentCheckId.isAcceptableOrUnknown(
+          data['parent_check_id']!,
+          _parentCheckIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('counted')) {
+      context.handle(
+        _countedMeta,
+        counted.isAcceptableOrUnknown(data['counted']!, _countedMeta),
+      );
     }
     if (data.containsKey('image_sha256')) {
       context.handle(
@@ -324,6 +386,15 @@ class $ScreenshotChecksTable extends ScreenshotChecks
         ),
       );
     }
+    if (data.containsKey('hold_dispatch')) {
+      context.handle(
+        _holdDispatchMeta,
+        holdDispatch.isAcceptableOrUnknown(
+          data['hold_dispatch']!,
+          _holdDispatchMeta,
+        ),
+      );
+    }
     if (data.containsKey('matched_payment_id')) {
       context.handle(
         _matchedPaymentIdMeta,
@@ -376,6 +447,14 @@ class $ScreenshotChecksTable extends ScreenshotChecks
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
       )!,
+      parentCheckId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}parent_check_id'],
+      ),
+      counted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}counted'],
+      )!,
       imageSha256: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}image_sha256'],
@@ -418,6 +497,10 @@ class $ScreenshotChecksTable extends ScreenshotChecks
         DriftSqlType.string,
         data['${effectivePrefix}verdict_reason'],
       ),
+      holdDispatch: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hold_dispatch'],
+      )!,
       matchedPaymentId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}matched_payment_id'],
@@ -458,6 +541,12 @@ class ScreenshotCheckRow extends DataClass
     implements Insertable<ScreenshotCheckRow> {
   final int id;
   final int createdAt;
+
+  /// Set when this check was created by editing an earlier one (§8.4).
+  final int? parentCheckId;
+
+  /// True if it used a free check (false for Pro and for rechecks).
+  final bool counted;
   final String imageSha256;
   final String? receiptNetwork;
   final String? receiptTid;
@@ -468,6 +557,7 @@ class ScreenshotCheckRow extends DataClass
   final bool fieldsEdited;
   final VerdictCode verdict;
   final String? verdictReason;
+  final bool holdDispatch;
   final int? matchedPaymentId;
   final String? candidatePaymentIds;
   final CheckStatus status;
@@ -476,6 +566,8 @@ class ScreenshotCheckRow extends DataClass
   const ScreenshotCheckRow({
     required this.id,
     required this.createdAt,
+    this.parentCheckId,
+    required this.counted,
     required this.imageSha256,
     this.receiptNetwork,
     this.receiptTid,
@@ -486,6 +578,7 @@ class ScreenshotCheckRow extends DataClass
     required this.fieldsEdited,
     required this.verdict,
     this.verdictReason,
+    required this.holdDispatch,
     this.matchedPaymentId,
     this.candidatePaymentIds,
     required this.status,
@@ -497,6 +590,10 @@ class ScreenshotCheckRow extends DataClass
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || parentCheckId != null) {
+      map['parent_check_id'] = Variable<int>(parentCheckId);
+    }
+    map['counted'] = Variable<bool>(counted);
     map['image_sha256'] = Variable<String>(imageSha256);
     if (!nullToAbsent || receiptNetwork != null) {
       map['receipt_network'] = Variable<String>(receiptNetwork);
@@ -525,6 +622,7 @@ class ScreenshotCheckRow extends DataClass
     if (!nullToAbsent || verdictReason != null) {
       map['verdict_reason'] = Variable<String>(verdictReason);
     }
+    map['hold_dispatch'] = Variable<bool>(holdDispatch);
     if (!nullToAbsent || matchedPaymentId != null) {
       map['matched_payment_id'] = Variable<int>(matchedPaymentId);
     }
@@ -547,6 +645,10 @@ class ScreenshotCheckRow extends DataClass
     return ScreenshotChecksCompanion(
       id: Value(id),
       createdAt: Value(createdAt),
+      parentCheckId: parentCheckId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentCheckId),
+      counted: Value(counted),
       imageSha256: Value(imageSha256),
       receiptNetwork: receiptNetwork == null && nullToAbsent
           ? const Value.absent()
@@ -571,6 +673,7 @@ class ScreenshotCheckRow extends DataClass
       verdictReason: verdictReason == null && nullToAbsent
           ? const Value.absent()
           : Value(verdictReason),
+      holdDispatch: Value(holdDispatch),
       matchedPaymentId: matchedPaymentId == null && nullToAbsent
           ? const Value.absent()
           : Value(matchedPaymentId),
@@ -593,6 +696,8 @@ class ScreenshotCheckRow extends DataClass
     return ScreenshotCheckRow(
       id: serializer.fromJson<int>(json['id']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
+      parentCheckId: serializer.fromJson<int?>(json['parentCheckId']),
+      counted: serializer.fromJson<bool>(json['counted']),
       imageSha256: serializer.fromJson<String>(json['imageSha256']),
       receiptNetwork: serializer.fromJson<String?>(json['receiptNetwork']),
       receiptTid: serializer.fromJson<String?>(json['receiptTid']),
@@ -607,6 +712,7 @@ class ScreenshotCheckRow extends DataClass
         serializer.fromJson<String>(json['verdict']),
       ),
       verdictReason: serializer.fromJson<String?>(json['verdictReason']),
+      holdDispatch: serializer.fromJson<bool>(json['holdDispatch']),
       matchedPaymentId: serializer.fromJson<int?>(json['matchedPaymentId']),
       candidatePaymentIds: serializer.fromJson<String?>(
         json['candidatePaymentIds'],
@@ -624,6 +730,8 @@ class ScreenshotCheckRow extends DataClass
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'createdAt': serializer.toJson<int>(createdAt),
+      'parentCheckId': serializer.toJson<int?>(parentCheckId),
+      'counted': serializer.toJson<bool>(counted),
       'imageSha256': serializer.toJson<String>(imageSha256),
       'receiptNetwork': serializer.toJson<String?>(receiptNetwork),
       'receiptTid': serializer.toJson<String?>(receiptTid),
@@ -636,6 +744,7 @@ class ScreenshotCheckRow extends DataClass
         $ScreenshotChecksTable.$converterverdict.toJson(verdict),
       ),
       'verdictReason': serializer.toJson<String?>(verdictReason),
+      'holdDispatch': serializer.toJson<bool>(holdDispatch),
       'matchedPaymentId': serializer.toJson<int?>(matchedPaymentId),
       'candidatePaymentIds': serializer.toJson<String?>(candidatePaymentIds),
       'status': serializer.toJson<String>(
@@ -649,6 +758,8 @@ class ScreenshotCheckRow extends DataClass
   ScreenshotCheckRow copyWith({
     int? id,
     int? createdAt,
+    Value<int?> parentCheckId = const Value.absent(),
+    bool? counted,
     String? imageSha256,
     Value<String?> receiptNetwork = const Value.absent(),
     Value<String?> receiptTid = const Value.absent(),
@@ -659,6 +770,7 @@ class ScreenshotCheckRow extends DataClass
     bool? fieldsEdited,
     VerdictCode? verdict,
     Value<String?> verdictReason = const Value.absent(),
+    bool? holdDispatch,
     Value<int?> matchedPaymentId = const Value.absent(),
     Value<String?> candidatePaymentIds = const Value.absent(),
     CheckStatus? status,
@@ -667,6 +779,10 @@ class ScreenshotCheckRow extends DataClass
   }) => ScreenshotCheckRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
+    parentCheckId: parentCheckId.present
+        ? parentCheckId.value
+        : this.parentCheckId,
+    counted: counted ?? this.counted,
     imageSha256: imageSha256 ?? this.imageSha256,
     receiptNetwork: receiptNetwork.present
         ? receiptNetwork.value
@@ -687,6 +803,7 @@ class ScreenshotCheckRow extends DataClass
     verdictReason: verdictReason.present
         ? verdictReason.value
         : this.verdictReason,
+    holdDispatch: holdDispatch ?? this.holdDispatch,
     matchedPaymentId: matchedPaymentId.present
         ? matchedPaymentId.value
         : this.matchedPaymentId,
@@ -701,6 +818,10 @@ class ScreenshotCheckRow extends DataClass
     return ScreenshotCheckRow(
       id: data.id.present ? data.id.value : this.id,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      parentCheckId: data.parentCheckId.present
+          ? data.parentCheckId.value
+          : this.parentCheckId,
+      counted: data.counted.present ? data.counted.value : this.counted,
       imageSha256: data.imageSha256.present
           ? data.imageSha256.value
           : this.imageSha256,
@@ -729,6 +850,9 @@ class ScreenshotCheckRow extends DataClass
       verdictReason: data.verdictReason.present
           ? data.verdictReason.value
           : this.verdictReason,
+      holdDispatch: data.holdDispatch.present
+          ? data.holdDispatch.value
+          : this.holdDispatch,
       matchedPaymentId: data.matchedPaymentId.present
           ? data.matchedPaymentId.value
           : this.matchedPaymentId,
@@ -748,6 +872,8 @@ class ScreenshotCheckRow extends DataClass
     return (StringBuffer('ScreenshotCheckRow(')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
+          ..write('parentCheckId: $parentCheckId, ')
+          ..write('counted: $counted, ')
           ..write('imageSha256: $imageSha256, ')
           ..write('receiptNetwork: $receiptNetwork, ')
           ..write('receiptTid: $receiptTid, ')
@@ -758,6 +884,7 @@ class ScreenshotCheckRow extends DataClass
           ..write('fieldsEdited: $fieldsEdited, ')
           ..write('verdict: $verdict, ')
           ..write('verdictReason: $verdictReason, ')
+          ..write('holdDispatch: $holdDispatch, ')
           ..write('matchedPaymentId: $matchedPaymentId, ')
           ..write('candidatePaymentIds: $candidatePaymentIds, ')
           ..write('status: $status, ')
@@ -771,6 +898,8 @@ class ScreenshotCheckRow extends DataClass
   int get hashCode => Object.hash(
     id,
     createdAt,
+    parentCheckId,
+    counted,
     imageSha256,
     receiptNetwork,
     receiptTid,
@@ -781,6 +910,7 @@ class ScreenshotCheckRow extends DataClass
     fieldsEdited,
     verdict,
     verdictReason,
+    holdDispatch,
     matchedPaymentId,
     candidatePaymentIds,
     status,
@@ -793,6 +923,8 @@ class ScreenshotCheckRow extends DataClass
       (other is ScreenshotCheckRow &&
           other.id == this.id &&
           other.createdAt == this.createdAt &&
+          other.parentCheckId == this.parentCheckId &&
+          other.counted == this.counted &&
           other.imageSha256 == this.imageSha256 &&
           other.receiptNetwork == this.receiptNetwork &&
           other.receiptTid == this.receiptTid &&
@@ -803,6 +935,7 @@ class ScreenshotCheckRow extends DataClass
           other.fieldsEdited == this.fieldsEdited &&
           other.verdict == this.verdict &&
           other.verdictReason == this.verdictReason &&
+          other.holdDispatch == this.holdDispatch &&
           other.matchedPaymentId == this.matchedPaymentId &&
           other.candidatePaymentIds == this.candidatePaymentIds &&
           other.status == this.status &&
@@ -813,6 +946,8 @@ class ScreenshotCheckRow extends DataClass
 class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
   final Value<int> id;
   final Value<int> createdAt;
+  final Value<int?> parentCheckId;
+  final Value<bool> counted;
   final Value<String> imageSha256;
   final Value<String?> receiptNetwork;
   final Value<String?> receiptTid;
@@ -823,6 +958,7 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
   final Value<bool> fieldsEdited;
   final Value<VerdictCode> verdict;
   final Value<String?> verdictReason;
+  final Value<bool> holdDispatch;
   final Value<int?> matchedPaymentId;
   final Value<String?> candidatePaymentIds;
   final Value<CheckStatus> status;
@@ -831,6 +967,8 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
   const ScreenshotChecksCompanion({
     this.id = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.parentCheckId = const Value.absent(),
+    this.counted = const Value.absent(),
     this.imageSha256 = const Value.absent(),
     this.receiptNetwork = const Value.absent(),
     this.receiptTid = const Value.absent(),
@@ -841,6 +979,7 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
     this.fieldsEdited = const Value.absent(),
     this.verdict = const Value.absent(),
     this.verdictReason = const Value.absent(),
+    this.holdDispatch = const Value.absent(),
     this.matchedPaymentId = const Value.absent(),
     this.candidatePaymentIds = const Value.absent(),
     this.status = const Value.absent(),
@@ -850,6 +989,8 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
   ScreenshotChecksCompanion.insert({
     this.id = const Value.absent(),
     required int createdAt,
+    this.parentCheckId = const Value.absent(),
+    this.counted = const Value.absent(),
     required String imageSha256,
     this.receiptNetwork = const Value.absent(),
     this.receiptTid = const Value.absent(),
@@ -860,6 +1001,7 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
     this.fieldsEdited = const Value.absent(),
     required VerdictCode verdict,
     this.verdictReason = const Value.absent(),
+    this.holdDispatch = const Value.absent(),
     this.matchedPaymentId = const Value.absent(),
     this.candidatePaymentIds = const Value.absent(),
     this.status = const Value.absent(),
@@ -872,6 +1014,8 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
   static Insertable<ScreenshotCheckRow> custom({
     Expression<int>? id,
     Expression<int>? createdAt,
+    Expression<int>? parentCheckId,
+    Expression<bool>? counted,
     Expression<String>? imageSha256,
     Expression<String>? receiptNetwork,
     Expression<String>? receiptTid,
@@ -882,6 +1026,7 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
     Expression<bool>? fieldsEdited,
     Expression<String>? verdict,
     Expression<String>? verdictReason,
+    Expression<bool>? holdDispatch,
     Expression<int>? matchedPaymentId,
     Expression<String>? candidatePaymentIds,
     Expression<String>? status,
@@ -891,6 +1036,8 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (createdAt != null) 'created_at': createdAt,
+      if (parentCheckId != null) 'parent_check_id': parentCheckId,
+      if (counted != null) 'counted': counted,
       if (imageSha256 != null) 'image_sha256': imageSha256,
       if (receiptNetwork != null) 'receipt_network': receiptNetwork,
       if (receiptTid != null) 'receipt_tid': receiptTid,
@@ -903,6 +1050,7 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
       if (fieldsEdited != null) 'fields_edited': fieldsEdited,
       if (verdict != null) 'verdict': verdict,
       if (verdictReason != null) 'verdict_reason': verdictReason,
+      if (holdDispatch != null) 'hold_dispatch': holdDispatch,
       if (matchedPaymentId != null) 'matched_payment_id': matchedPaymentId,
       if (candidatePaymentIds != null)
         'candidate_payment_ids': candidatePaymentIds,
@@ -915,6 +1063,8 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
   ScreenshotChecksCompanion copyWith({
     Value<int>? id,
     Value<int>? createdAt,
+    Value<int?>? parentCheckId,
+    Value<bool>? counted,
     Value<String>? imageSha256,
     Value<String?>? receiptNetwork,
     Value<String?>? receiptTid,
@@ -925,6 +1075,7 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
     Value<bool>? fieldsEdited,
     Value<VerdictCode>? verdict,
     Value<String?>? verdictReason,
+    Value<bool>? holdDispatch,
     Value<int?>? matchedPaymentId,
     Value<String?>? candidatePaymentIds,
     Value<CheckStatus>? status,
@@ -934,6 +1085,8 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
     return ScreenshotChecksCompanion(
       id: id ?? this.id,
       createdAt: createdAt ?? this.createdAt,
+      parentCheckId: parentCheckId ?? this.parentCheckId,
+      counted: counted ?? this.counted,
       imageSha256: imageSha256 ?? this.imageSha256,
       receiptNetwork: receiptNetwork ?? this.receiptNetwork,
       receiptTid: receiptTid ?? this.receiptTid,
@@ -944,6 +1097,7 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
       fieldsEdited: fieldsEdited ?? this.fieldsEdited,
       verdict: verdict ?? this.verdict,
       verdictReason: verdictReason ?? this.verdictReason,
+      holdDispatch: holdDispatch ?? this.holdDispatch,
       matchedPaymentId: matchedPaymentId ?? this.matchedPaymentId,
       candidatePaymentIds: candidatePaymentIds ?? this.candidatePaymentIds,
       status: status ?? this.status,
@@ -960,6 +1114,12 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
     }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (parentCheckId.present) {
+      map['parent_check_id'] = Variable<int>(parentCheckId.value);
+    }
+    if (counted.present) {
+      map['counted'] = Variable<bool>(counted.value);
     }
     if (imageSha256.present) {
       map['image_sha256'] = Variable<String>(imageSha256.value);
@@ -993,6 +1153,9 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
     if (verdictReason.present) {
       map['verdict_reason'] = Variable<String>(verdictReason.value);
     }
+    if (holdDispatch.present) {
+      map['hold_dispatch'] = Variable<bool>(holdDispatch.value);
+    }
     if (matchedPaymentId.present) {
       map['matched_payment_id'] = Variable<int>(matchedPaymentId.value);
     }
@@ -1020,6 +1183,8 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
     return (StringBuffer('ScreenshotChecksCompanion(')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
+          ..write('parentCheckId: $parentCheckId, ')
+          ..write('counted: $counted, ')
           ..write('imageSha256: $imageSha256, ')
           ..write('receiptNetwork: $receiptNetwork, ')
           ..write('receiptTid: $receiptTid, ')
@@ -1030,6 +1195,7 @@ class ScreenshotChecksCompanion extends UpdateCompanion<ScreenshotCheckRow> {
           ..write('fieldsEdited: $fieldsEdited, ')
           ..write('verdict: $verdict, ')
           ..write('verdictReason: $verdictReason, ')
+          ..write('holdDispatch: $holdDispatch, ')
           ..write('matchedPaymentId: $matchedPaymentId, ')
           ..write('candidatePaymentIds: $candidatePaymentIds, ')
           ..write('status: $status, ')
@@ -2862,6 +3028,26 @@ abstract class _$PaidCheckDatabase extends GeneratedDatabase {
   late final $UsedReceiptsTable usedReceipts = $UsedReceiptsTable(this);
   late final $ConflictsTable conflicts = $ConflictsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
+  late final Index idxLedgerReceivedAt = Index(
+    'idx_ledger_received_at',
+    'CREATE INDEX idx_ledger_received_at ON ledger_payments (received_at)',
+  );
+  late final Index idxLedgerTid = Index(
+    'idx_ledger_tid',
+    'CREATE INDEX idx_ledger_tid ON ledger_payments (transaction_id)',
+  );
+  late final Index idxChecksImageSha = Index(
+    'idx_checks_image_sha',
+    'CREATE INDEX idx_checks_image_sha ON screenshot_checks (image_sha256)',
+  );
+  late final Index idxChecksStatus = Index(
+    'idx_checks_status',
+    'CREATE INDEX idx_checks_status ON screenshot_checks (status)',
+  );
+  late final Index idxChecksCreatedAt = Index(
+    'idx_checks_created_at',
+    'CREATE INDEX idx_checks_created_at ON screenshot_checks (created_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2872,6 +3058,11 @@ abstract class _$PaidCheckDatabase extends GeneratedDatabase {
     usedReceipts,
     conflicts,
     settings,
+    idxLedgerReceivedAt,
+    idxLedgerTid,
+    idxChecksImageSha,
+    idxChecksStatus,
+    idxChecksCreatedAt,
   ];
 }
 
@@ -2879,6 +3070,8 @@ typedef $$ScreenshotChecksTableCreateCompanionBuilder =
     ScreenshotChecksCompanion Function({
       Value<int> id,
       required int createdAt,
+      Value<int?> parentCheckId,
+      Value<bool> counted,
       required String imageSha256,
       Value<String?> receiptNetwork,
       Value<String?> receiptTid,
@@ -2889,6 +3082,7 @@ typedef $$ScreenshotChecksTableCreateCompanionBuilder =
       Value<bool> fieldsEdited,
       required VerdictCode verdict,
       Value<String?> verdictReason,
+      Value<bool> holdDispatch,
       Value<int?> matchedPaymentId,
       Value<String?> candidatePaymentIds,
       Value<CheckStatus> status,
@@ -2899,6 +3093,8 @@ typedef $$ScreenshotChecksTableUpdateCompanionBuilder =
     ScreenshotChecksCompanion Function({
       Value<int> id,
       Value<int> createdAt,
+      Value<int?> parentCheckId,
+      Value<bool> counted,
       Value<String> imageSha256,
       Value<String?> receiptNetwork,
       Value<String?> receiptTid,
@@ -2909,6 +3105,7 @@ typedef $$ScreenshotChecksTableUpdateCompanionBuilder =
       Value<bool> fieldsEdited,
       Value<VerdictCode> verdict,
       Value<String?> verdictReason,
+      Value<bool> holdDispatch,
       Value<int?> matchedPaymentId,
       Value<String?> candidatePaymentIds,
       Value<CheckStatus> status,
@@ -2928,6 +3125,25 @@ final class $$ScreenshotChecksTableReferences
     super.$_table,
     super.$_typedResult,
   );
+
+  static $ScreenshotChecksTable _parentCheckIdTable(_$PaidCheckDatabase db) =>
+      db.screenshotChecks.createAlias(
+        'screenshot_checks__parent_check_id__screenshot_checks__id',
+      );
+
+  $$ScreenshotChecksTableProcessedTableManager? get parentCheckId {
+    final $_column = $_itemColumn<int>('parent_check_id');
+    if ($_column == null) return null;
+    final manager = $$ScreenshotChecksTableTableManager(
+      $_db,
+      $_db.screenshotChecks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_parentCheckIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static $LedgerPaymentsTable _matchedPaymentIdTable(_$PaidCheckDatabase db) =>
       db.ledgerPayments.createAlias(
@@ -3043,6 +3259,11 @@ class $$ScreenshotChecksTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get counted => $composableBuilder(
+    column: $table.counted,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get imageSha256 => $composableBuilder(
     column: $table.imageSha256,
     builder: (column) => ColumnFilters(column),
@@ -3094,6 +3315,11 @@ class $$ScreenshotChecksTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get holdDispatch => $composableBuilder(
+    column: $table.holdDispatch,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get candidatePaymentIds => $composableBuilder(
     column: $table.candidatePaymentIds,
     builder: (column) => ColumnFilters(column),
@@ -3114,6 +3340,29 @@ class $$ScreenshotChecksTableFilterComposer
     column: $table.lastEvaluatedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$ScreenshotChecksTableFilterComposer get parentCheckId {
+    final $$ScreenshotChecksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentCheckId,
+      referencedTable: $db.screenshotChecks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ScreenshotChecksTableFilterComposer(
+            $db: $db,
+            $table: $db.screenshotChecks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   $$LedgerPaymentsTableFilterComposer get matchedPaymentId {
     final $$LedgerPaymentsTableFilterComposer composer = $composerBuilder(
@@ -3258,6 +3507,11 @@ class $$ScreenshotChecksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get counted => $composableBuilder(
+    column: $table.counted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get imageSha256 => $composableBuilder(
     column: $table.imageSha256,
     builder: (column) => ColumnOrderings(column),
@@ -3308,6 +3562,11 @@ class $$ScreenshotChecksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get holdDispatch => $composableBuilder(
+    column: $table.holdDispatch,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get candidatePaymentIds => $composableBuilder(
     column: $table.candidatePaymentIds,
     builder: (column) => ColumnOrderings(column),
@@ -3327,6 +3586,29 @@ class $$ScreenshotChecksTableOrderingComposer
     column: $table.lastEvaluatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$ScreenshotChecksTableOrderingComposer get parentCheckId {
+    final $$ScreenshotChecksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentCheckId,
+      referencedTable: $db.screenshotChecks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ScreenshotChecksTableOrderingComposer(
+            $db: $db,
+            $table: $db.screenshotChecks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   $$LedgerPaymentsTableOrderingComposer get matchedPaymentId {
     final $$LedgerPaymentsTableOrderingComposer composer = $composerBuilder(
@@ -3366,6 +3648,9 @@ class $$ScreenshotChecksTableAnnotationComposer
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get counted =>
+      $composableBuilder(column: $table.counted, builder: (column) => column);
 
   GeneratedColumn<String> get imageSha256 => $composableBuilder(
     column: $table.imageSha256,
@@ -3415,6 +3700,11 @@ class $$ScreenshotChecksTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get holdDispatch => $composableBuilder(
+    column: $table.holdDispatch,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get candidatePaymentIds => $composableBuilder(
     column: $table.candidatePaymentIds,
     builder: (column) => column,
@@ -3430,6 +3720,29 @@ class $$ScreenshotChecksTableAnnotationComposer
     column: $table.lastEvaluatedAt,
     builder: (column) => column,
   );
+
+  $$ScreenshotChecksTableAnnotationComposer get parentCheckId {
+    final $$ScreenshotChecksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentCheckId,
+      referencedTable: $db.screenshotChecks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ScreenshotChecksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.screenshotChecks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   $$LedgerPaymentsTableAnnotationComposer get matchedPaymentId {
     final $$LedgerPaymentsTableAnnotationComposer composer = $composerBuilder(
@@ -3569,6 +3882,7 @@ class $$ScreenshotChecksTableTableManager
           (ScreenshotCheckRow, $$ScreenshotChecksTableReferences),
           ScreenshotCheckRow,
           PrefetchHooks Function({
+            bool parentCheckId,
             bool matchedPaymentId,
             bool ledgerPaymentsRefs,
             bool usedReceiptsRefs,
@@ -3593,6 +3907,8 @@ class $$ScreenshotChecksTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
+                Value<int?> parentCheckId = const Value.absent(),
+                Value<bool> counted = const Value.absent(),
                 Value<String> imageSha256 = const Value.absent(),
                 Value<String?> receiptNetwork = const Value.absent(),
                 Value<String?> receiptTid = const Value.absent(),
@@ -3603,6 +3919,7 @@ class $$ScreenshotChecksTableTableManager
                 Value<bool> fieldsEdited = const Value.absent(),
                 Value<VerdictCode> verdict = const Value.absent(),
                 Value<String?> verdictReason = const Value.absent(),
+                Value<bool> holdDispatch = const Value.absent(),
                 Value<int?> matchedPaymentId = const Value.absent(),
                 Value<String?> candidatePaymentIds = const Value.absent(),
                 Value<CheckStatus> status = const Value.absent(),
@@ -3611,6 +3928,8 @@ class $$ScreenshotChecksTableTableManager
               }) => ScreenshotChecksCompanion(
                 id: id,
                 createdAt: createdAt,
+                parentCheckId: parentCheckId,
+                counted: counted,
                 imageSha256: imageSha256,
                 receiptNetwork: receiptNetwork,
                 receiptTid: receiptTid,
@@ -3621,6 +3940,7 @@ class $$ScreenshotChecksTableTableManager
                 fieldsEdited: fieldsEdited,
                 verdict: verdict,
                 verdictReason: verdictReason,
+                holdDispatch: holdDispatch,
                 matchedPaymentId: matchedPaymentId,
                 candidatePaymentIds: candidatePaymentIds,
                 status: status,
@@ -3631,6 +3951,8 @@ class $$ScreenshotChecksTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required int createdAt,
+                Value<int?> parentCheckId = const Value.absent(),
+                Value<bool> counted = const Value.absent(),
                 required String imageSha256,
                 Value<String?> receiptNetwork = const Value.absent(),
                 Value<String?> receiptTid = const Value.absent(),
@@ -3641,6 +3963,7 @@ class $$ScreenshotChecksTableTableManager
                 Value<bool> fieldsEdited = const Value.absent(),
                 required VerdictCode verdict,
                 Value<String?> verdictReason = const Value.absent(),
+                Value<bool> holdDispatch = const Value.absent(),
                 Value<int?> matchedPaymentId = const Value.absent(),
                 Value<String?> candidatePaymentIds = const Value.absent(),
                 Value<CheckStatus> status = const Value.absent(),
@@ -3649,6 +3972,8 @@ class $$ScreenshotChecksTableTableManager
               }) => ScreenshotChecksCompanion.insert(
                 id: id,
                 createdAt: createdAt,
+                parentCheckId: parentCheckId,
+                counted: counted,
                 imageSha256: imageSha256,
                 receiptNetwork: receiptNetwork,
                 receiptTid: receiptTid,
@@ -3659,6 +3984,7 @@ class $$ScreenshotChecksTableTableManager
                 fieldsEdited: fieldsEdited,
                 verdict: verdict,
                 verdictReason: verdictReason,
+                holdDispatch: holdDispatch,
                 matchedPaymentId: matchedPaymentId,
                 candidatePaymentIds: candidatePaymentIds,
                 status: status,
@@ -3677,6 +4003,7 @@ class $$ScreenshotChecksTableTableManager
               .toList(),
           prefetchHooksCallback:
               ({
+                parentCheckId = false,
                 matchedPaymentId = false,
                 ledgerPaymentsRefs = false,
                 usedReceiptsRefs = false,
@@ -3707,6 +4034,17 @@ class $$ScreenshotChecksTableTableManager
                           dynamic
                         >
                       >(state) {
+                        if (parentCheckId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.parentCheckId,
+                            referencedTable: $$ScreenshotChecksTableReferences
+                                ._parentCheckIdTable(db),
+                            referencedColumn: $$ScreenshotChecksTableReferences
+                                ._parentCheckIdTable(db)
+                                .id,
+                          ) as T;
+                        }
                         if (matchedPaymentId) {
                           state = state.withJoin(
                             currentTable: table,
@@ -3828,6 +4166,7 @@ typedef $$ScreenshotChecksTableProcessedTableManager =
       (ScreenshotCheckRow, $$ScreenshotChecksTableReferences),
       ScreenshotCheckRow,
       PrefetchHooks Function({
+        bool parentCheckId,
         bool matchedPaymentId,
         bool ledgerPaymentsRefs,
         bool usedReceiptsRefs,

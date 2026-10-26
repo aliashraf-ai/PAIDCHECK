@@ -2,7 +2,6 @@
 /// the debug gallery from sample values.
 library;
 
-import '../core/db/database.dart';
 import '../core/models/models.dart';
 
 VerdictCode verdictStateOf(VerdictCode c) => switch (c) {
@@ -27,7 +26,7 @@ class CheckView {
   final String? network;
   final String? orderNote;
   final bool edited;
-  final String? reason;
+  final VerdictReason? reason;
 
   /// Set when the check ended as "Marked used" rather than a confirmed order.
   final bool markedUsed;
@@ -51,24 +50,23 @@ class CheckView {
     this.markedUsed = false,
   });
 
-  factory CheckView.fromRow(ScreenshotCheckRow r) => CheckView(
-        id: r.id,
-        createdAt: r.createdAt,
-        verdict: verdictStateOf(r.verdict),
-        status: r.status,
-        name: r.receiptPayerName,
-        amountPaisa: r.receiptAmountPaisa,
-        tid: r.receiptTid,
-        network: r.receiptNetwork,
-        orderNote: r.orderNote,
-        edited: r.fieldsEdited,
-        reason: r.verdictReason,
-        evaluatedAt: r.lastEvaluatedAt,
+  factory CheckView.fromCheck(ScreenshotCheck c) => CheckView(
+        id: c.id,
+        createdAt: c.createdAt,
+        verdict: c.verdict,
+        status: c.status,
+        name: c.receiptPayerName,
+        amountPaisa: c.receiptAmountPaisa,
+        tid: c.receiptTid,
+        network: c.receiptNetwork,
+        orderNote: c.orderNote,
+        edited: c.fieldsEdited,
+        reason: c.verdictReason,
+        evaluatedAt: c.lastEvaluatedAt,
         // §9.4 MarkUsed leaves the check fulfilled for a "predates" verdict.
-        markedUsed: r.status == CheckStatus.fulfilled &&
-            r.verdict == VerdictCode.predatesLedger,
+        markedUsed: c.status == CheckStatus.fulfilled &&
+            c.verdict == VerdictCode.predatesLedger,
       );
-
   bool get needsAction =>
       status == CheckStatus.open ||
       status == CheckStatus.frozen ||

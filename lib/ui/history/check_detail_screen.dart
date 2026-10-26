@@ -20,7 +20,7 @@ class CheckDetailScreen extends StatelessWidget {
     final style = VerdictStyle.of(
       check.verdict,
       amount: formatRs(check.amountPaisa ?? 0),
-      mismatch: check.reason == 'TID_AMOUNT_MISMATCH',
+      mismatch: check.reason == VerdictReason.tidAmountMismatch,
     );
     final lead = checkLead(check);
 

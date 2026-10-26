@@ -1,15 +1,17 @@
-/// PaidCheck database (paidcheck.db) — Dart-owned via drift (§4, §5).
+/// PaidCheck database (paidcheck.db), Dart-owned via drift (PRD §4, §5).
 ///
-/// WAL mode enabled. Single writer: only Dart writes to this DB.
-/// Kotlin writes only to pc_inbox.db (separate file).
+/// WAL mode, foreign keys on. Single writer: only Dart writes here; Kotlin
+/// writes only to `pc_inbox.db`. Nothing outside `lib/core/db/` and
+/// `lib/ledger/` may import this file: the rest of the app goes through
+/// repositories.
 library;
 
 import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../models/enums.dart';
 import 'tables.dart';
@@ -29,147 +31,56 @@ class PaidCheckDatabase extends _$PaidCheckDatabase {
   /// For testing: allow injecting a custom executor.
   PaidCheckDatabase.forTesting(super.e);
 
+  /// v1: initial schema. v2: `screenshot_checks.parent_check_id`, `counted`,
+  /// `hold_dispatch` (PRD §6.2), lookup indices, and removal of the local
+  /// plan flags that licensing (§13) must not keep in plain settings.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  static const _defaultSettings = {
+    'ceiling_paisa': '500000', // Rs 5,000
+    'match_window_minutes': '15',
+    'lookback_days': '7',
+    'onboarding_complete': 'false',
+    'ledger_start_at': '0',
+  };
+
+  /// Keys written by schema v1 that no longer exist. Pro status and free
+  /// checks are decided by signed license tokens only (§13.1), never by a
+  /// local setting.
+  static const _removedSettings = [
+    'is_pro',
+    'free_checks_this_week',
+    'week_reset_at',
+  ];
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (Migrator m) async {
           await m.createAll();
-
-          // Insert default settings (§11)
-          await into(settings).insert(
-            const SettingRow(key: 'ceiling_paisa', value: '500000'),
-          ); // Rs 5,000
-          await into(settings).insert(
-            const SettingRow(key: 'match_window_minutes', value: '15'),
-          );
-          await into(settings).insert(
-            const SettingRow(key: 'lookback_days', value: '7'),
-          );
-          await into(settings).insert(
-            const SettingRow(key: 'onboarding_complete', value: 'false'),
-          );
-          await into(settings).insert(
-            const SettingRow(key: 'ledger_start_at', value: '0'),
-          );
-          await into(settings).insert(
-            const SettingRow(key: 'free_checks_this_week', value: '0'),
-          );
-          await into(settings).insert(
-            const SettingRow(key: 'week_reset_at', value: '0'),
-          );
-          await into(settings).insert(
-            const SettingRow(key: 'is_pro', value: 'false'),
-          );
+          for (final e in _defaultSettings.entries) {
+            await into(settings).insert(SettingRow(key: e.key, value: e.value));
+          }
         },
         onUpgrade: (Migrator m, int from, int to) async {
-          // Future migrations go here
+          if (from < 2) {
+            await m.addColumn(screenshotChecks, screenshotChecks.parentCheckId);
+            await m.addColumn(screenshotChecks, screenshotChecks.counted);
+            await m.addColumn(screenshotChecks, screenshotChecks.holdDispatch);
+            await m.createIndex(idxLedgerReceivedAt);
+            await m.createIndex(idxLedgerTid);
+            await m.createIndex(idxChecksImageSha);
+            await m.createIndex(idxChecksStatus);
+            await m.createIndex(idxChecksCreatedAt);
+            await (delete(settings)..where((t) => t.key.isIn(_removedSettings)))
+                .go();
+          }
         },
         beforeOpen: (details) async {
-          // Enable foreign keys
           await customStatement('PRAGMA foreign_keys = ON;');
         },
       );
 
-  /// Delete all PaidCheck data (PRD 6.8): every table, and settings except
-  /// `install_id`. Foreign keys are switched off so the circular
-  /// payment <-> check references don't block the wipe.
-  Future<void> wipeAll() async {
-    await customStatement('PRAGMA foreign_keys = OFF;');
-    try {
-      await transaction(() async {
-        await delete(conflicts).go();
-        await delete(usedReceipts).go();
-        await delete(screenshotChecks).go();
-        await delete(ledgerPayments).go();
-        await (delete(settings)..where((t) => t.key.equals('install_id').not()))
-            .go();
-      });
-    } finally {
-      await customStatement('PRAGMA foreign_keys = ON;');
-    }
-  }
-
-  // ─── Settings helpers ───
-
-  Future<String?> getSetting(String key) async {
-    final row = await (select(settings)..where((t) => t.key.equals(key)))
-        .getSingleOrNull();
-    return row?.value;
-  }
-
-  Future<void> setSetting(String key, String value) async {
-    await into(settings).insertOnConflictUpdate(
-      SettingRow(key: key, value: value),
-    );
-  }
-
-  Future<int> getSettingInt(String key, int defaultValue) async {
-    final v = await getSetting(key);
-    return v != null ? (int.tryParse(v) ?? defaultValue) : defaultValue;
-  }
-
-  Future<bool> getSettingBool(String key, {bool defaultValue = false}) async {
-    final v = await getSetting(key);
-    return v == 'true';
-  }
-
-  // ─── Ledger helpers ───
-
-  /// Insert a payment with deduplication (§7.4).
-  /// Returns true if inserted, false if duplicate.
-  Future<bool> insertLedgerPayment(LedgerPaymentsCompanion payment) async {
-    try {
-      await into(ledgerPayments).insert(payment);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Get all payments for matching.
-  Future<List<LedgerPaymentRow>> getAllPayments() {
-    return select(ledgerPayments).get();
-  }
-
-  /// Get payments within a time window.
-  Future<List<LedgerPaymentRow>> getPaymentsInWindow(int from, int to) {
-    return (select(ledgerPayments)
-          ..where((t) =>
-              t.receivedAt.isBiggerOrEqualValue(from) &
-              t.receivedAt.isSmallerOrEqualValue(to)))
-        .get();
-  }
-
-  // ─── Used receipts helpers ───
-
-  /// Get all used receipts as a map (§9.2).
-  Future<Map<String, UsedReceiptRow>> getUsedReceiptsMap() async {
-    final rows = await select(usedReceipts).get();
-    return {for (final r in rows) r.receiptTid: r};
-  }
-
-  // ─── Check helpers ───
-
-  /// Get checks for recheck evaluation (§7.4).
-  Future<List<ScreenshotCheckRow>> getOpenChecksForReeval(
-      int matchWindowPlusExtraMs) async {
-    final cutoff =
-        DateTime.now().toUtc().millisecondsSinceEpoch - matchWindowPlusExtraMs;
-    return (select(screenshotChecks)
-          ..where((t) =>
-              (t.verdict.equalsValue(VerdictCode.noPaymentFound) |
-                  t.verdict.equalsValue(VerdictCode.multipleCandidates)) &
-              t.status.equalsValue(CheckStatus.open) &
-              t.createdAt.isBiggerOrEqualValue(cutoff)))
-        .get();
-  }
-
-  /// Get all checks as summaries for matching (§9.2).
-  Future<List<ScreenshotCheckRow>> getAllChecks() {
-    return select(screenshotChecks).get();
-  }
 }
 
 LazyDatabase _openConnection() {
@@ -179,7 +90,7 @@ LazyDatabase _openConnection() {
     return NativeDatabase.createInBackground(
       file,
       setup: (db) {
-        // Enable WAL mode (§4) and foreign keys
+        // WAL (§4) and foreign keys.
         db.execute('PRAGMA journal_mode=WAL;');
         db.execute('PRAGMA foreign_keys = ON;');
       },

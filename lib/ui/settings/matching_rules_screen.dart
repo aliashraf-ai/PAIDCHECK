@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../app_providers.dart';
+import '../../core/models/models.dart';
+import '../../state/providers.dart';
 import '../kit/kit.dart';
 
 /// Matching rules (S2). Reached only after the Owner PIN.

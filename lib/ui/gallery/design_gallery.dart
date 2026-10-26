@@ -3,14 +3,10 @@
 /// touches the real database, PIN or listener. Demo PIN: 1234.
 library;
 
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app_providers.dart';
-import '../../core/allowlist.dart';
-import '../../core/db/database.dart';
-import '../../core/pin_service.dart';
+import '../../state/providers.dart';
 import '../check/reading_screen.dart';
 import '../check/review_screen.dart';
 import '../history/check_detail_screen.dart';
@@ -31,108 +27,16 @@ import '../verdict/order_confirmed_screen.dart';
 import '../verdict/owner_pin_sheet.dart';
 import '../verdict/verdict_screen.dart';
 import '../view_models.dart';
+import 'gallery_scope.dart';
 import 'kit_gallery_screen.dart';
 import 'sample_data.dart';
 
-class _GalleryPin extends PinService {
-  @override
-  Future<bool> get isSet async => true;
-  @override
-  Future<int> get length async => 4;
-  @override
-  Duration? get lockedFor => null;
-  @override
-  Future<PinResult> verify(String pin) async =>
-      pin == '1234' ? PinResult.ok : PinResult.wrong;
-  @override
-  Future<void> setPin(String pin) async {}
-  @override
-  Future<void> clear() async {}
-}
-
-class _Cfg {
-  final bool pro;
-  final bool listening;
-  final bool emptyChecks;
-  const _Cfg({this.pro = false, this.listening = true, this.emptyChecks = false});
-}
-
-/// Wraps a screen in sample-data providers.
-class _SampleScope extends StatefulWidget {
-  final _Cfg cfg;
-  final Widget child;
-
-  const _SampleScope({required this.cfg, required this.child});
-
-  @override
-  State<_SampleScope> createState() => _SampleScopeState();
-}
-
-class _SampleScopeState extends State<_SampleScope> {
-  late final PaidCheckDatabase _db = PaidCheckDatabase.forTesting(NativeDatabase.memory());
-
-  @override
-  void initState() {
-    super.initState();
-    _db.setSetting('shop_name', 'Sweet Crumbs');
-    _db.setSetting(
-      'ledger_start_at',
-      '${DateTime(2026, 10, 18, 10, 2).toUtc().millisecondsSinceEpoch}',
-    );
-  }
-
-  @override
-  void dispose() {
-    _db.close();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cfg = widget.cfg;
-    return ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(_db),
-        pinServiceProvider.overrideWithValue(_GalleryPin()),
-        checksProvider.overrideWith(
-          (ref) => Stream.value(cfg.emptyChecks ? const [] : Sample.checks()),
-        ),
-        paymentsProvider.overrideWith((ref) => Stream.value(Sample.payments())),
-        planProvider.overrideWith(
-          (ref) async => PlanInfo(isPro: cfg.pro, freeChecksLeft: 3),
-        ),
-        listenerHealthProvider.overrideWith(
-          (ref) async => ListenerHealth(
-            enabled: cfg.listening,
-            lastPaymentSeenAt: DateTime.now()
-                .subtract(Duration(minutes: cfg.listening ? 3 : 120))
-                .toUtc()
-                .millisecondsSinceEpoch,
-          ),
-        ),
-        batteryOptimisedProvider.overrideWith((ref) async => true),
-        walletAppsProvider.overrideWith(
-          (ref) async => const [
-            WalletApp(package: 'a', network: 'jazzcash', name: 'JazzCash', initials: 'JC', installed: true),
-            WalletApp(package: 'b', network: 'easypaisa', name: 'Easypaisa', initials: 'EP', installed: true),
-            WalletApp(package: 'c', network: 'sadapay', name: 'SadaPay', initials: 'SP', installed: true),
-            WalletApp(package: 'd', network: 'nayapay', name: 'NayaPay', initials: 'NP', installed: true),
-            WalletApp(package: 'e', network: 'bank_meezan', name: 'Meezan Bank', initials: 'MB', installed: true),
-            WalletApp(package: 'f', network: 'bank_hbl', name: 'HBL Mobile', initials: 'HB', installed: false),
-          ],
-        ),
-      ],
-      child: widget.child,
-    );
-  }
-}
-
 class _Entry {
   final String label;
-  final _Cfg cfg;
+  final GalleryConfig cfg;
   final Widget Function(BuildContext) build;
 
-  const _Entry(this.label, this.build, {this.cfg = const _Cfg()});
+  const _Entry(this.label, this.build, {this.cfg = const GalleryConfig()});
 }
 
 class DesignGallery extends StatelessWidget {
@@ -140,8 +44,8 @@ class DesignGallery extends StatelessWidget {
 
   void _open(BuildContext context, _Entry e) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _SampleScope(
-        cfg: e.cfg,
+      builder: (_) => GalleryScope(
+        config: e.cfg,
         child: Builder(builder: e.build),
       ),
     ));
@@ -247,7 +151,7 @@ class DesignGallery extends StatelessWidget {
               onSeeAll: () {},
               onUpgrade: () {},
             ),
-            cfg: const _Cfg(listening: false),
+            cfg: const GalleryConfig(listening: false),
           ),
           _Entry('H4 · Reading screenshot', (c) => const _ReadingDemo()),
           _Entry(
@@ -288,23 +192,23 @@ class DesignGallery extends StatelessWidget {
           _Entry(
             'L2 · Check detail',
             (c) => CheckDetailScreen(
-              check: CheckView.fromRow(Sample.checks().first),
+              check: CheckView.fromCheck(Sample.checks().first),
             ),
           ),
-          _Entry('L3 · Payments (Pro)', (c) => PaymentsScreen(onUpgrade: () {}), cfg: const _Cfg(pro: true)),
+          _Entry('L3 · Payments (Pro)', (c) => PaymentsScreen(onUpgrade: () {}), cfg: const GalleryConfig(pro: true)),
           _Entry('L3 · Payments (Free — locked)', (c) => PaymentsScreen(onUpgrade: () {})),
           _Entry('L4 · Resolve conflict', (_) => _resolve()),
           _Entry(
             'L5 · History — empty',
             (c) => HistoryScreen(onOpenCheck: (_) {}, onCheckScreenshot: () {}),
-            cfg: const _Cfg(emptyChecks: true),
+            cfg: const GalleryConfig(emptyChecks: true),
           ),
         ]),
         ('Settings & Pro', [
           _Entry(
             'S1 · Settings (Pro)',
             (c) => SettingsScreen(onUpgrade: () {}, onRestore: () {}),
-            cfg: const _Cfg(pro: true),
+            cfg: const GalleryConfig(pro: true),
           ),
           _Entry(
             'S1 · Settings (Free)',
@@ -326,7 +230,7 @@ class DesignGallery extends StatelessWidget {
               problemsCaught: 9,
               reusedStopped: 4,
             ),
-            cfg: const _Cfg(pro: true),
+            cfg: const GalleryConfig(pro: true),
           ),
           _Entry('S6 · Privacy & data', (_) => const PrivacyDataScreen()),
         ]),

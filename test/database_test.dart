@@ -2,13 +2,22 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paidcheck/core/db/database.dart';
+import 'package:paidcheck/core/db/receipt_repositories.dart';
+import 'package:paidcheck/core/db/settings_repository.dart';
+import 'package:paidcheck/ledger/ledger_repository.dart';
 import 'package:paidcheck/core/models/models.dart';
 
 void main() {
   late PaidCheckDatabase db;
+  late LedgerRepository ledger;
+  late SettingsRepository settingsRepo;
+  late UsedReceiptRepository used;
 
   setUp(() {
     db = PaidCheckDatabase.forTesting(NativeDatabase.memory());
+    ledger = DriftLedgerRepository(db);
+    settingsRepo = DriftSettingsRepository(db);
+    used = DriftUsedReceiptRepository(db);
   });
 
   tearDown(() async {
@@ -16,15 +25,15 @@ void main() {
   });
 
   group('Drift Schema & Migrations (§6, §16 M1)', () {
-    test('schema version is 1', () {
-      expect(db.schemaVersion, 1);
+    test('schema version is 2 (v2 adds parent_check_id, counted, hold_dispatch)', () {
+      expect(db.schemaVersion, 2);
     });
 
     test('default settings are seeded on create (§11)', () async {
-      final ceiling = await db.getSetting('ceiling_paisa');
-      final window = await db.getSetting('match_window_minutes');
-      final lookback = await db.getSetting('lookback_days');
-      final onboarding = await db.getSetting('onboarding_complete');
+      final ceiling = await settingsRepo.getRaw('ceiling_paisa');
+      final window = await settingsRepo.getRaw('match_window_minutes');
+      final lookback = await settingsRepo.getRaw('lookback_days');
+      final onboarding = await settingsRepo.getRaw('onboarding_complete');
 
       expect(ceiling, '500000'); // Rs 5,000 in paisa
       expect(window, '15'); // 15 minutes
@@ -35,43 +44,41 @@ void main() {
     test('ledger_payments table insertion and dedupe_key UNIQUE constraint (§6.1)', () async {
       const dedupeKey = 'com.techlogix.mobilinkcustomer|ABC12345';
 
-      final payment1 = LedgerPaymentsCompanion.insert(
+      final payment1 = PaymentDraft.fromNotification(
         sourcePackage: 'com.techlogix.mobilinkcustomer',
-        network: PaymentNetwork.jazzcash,
-        amountPaisa: 150000,
-        transactionId: const Value('ABC12345'),
+        network: 'jazzcash',
+        amountRaw: '1,500',
+        transactionId: 'ABC12345',
         receivedAt: 1700000000000,
-        ingestedAt: 1700000001000,
-        dedupeKey: dedupeKey,
-      );
+        now: 1700000001000,
+      )!;
+      expect(payment1.dedupeKey, dedupeKey);
 
-      final inserted1 = await db.insertLedgerPayment(payment1);
+      final inserted1 = await ledger.insertIfNew(payment1);
       expect(inserted1, true);
 
-      final allPayments = await db.getAllPayments();
+      final allPayments = await ledger.all();
       expect(allPayments.length, 1);
       expect(allPayments.first.transactionId, 'ABC12345');
       expect(allPayments.first.network, PaymentNetwork.jazzcash);
       expect(allPayments.first.status, PaymentStatus.unclaimed);
 
       // Duplicate dedupe_key should be ignored (§7.4)
-      final payment2 = LedgerPaymentsCompanion.insert(
+      final payment2 = PaymentDraft.fromNotification(
         sourcePackage: 'com.techlogix.mobilinkcustomer',
-        network: PaymentNetwork.jazzcash,
-        amountPaisa: 150000,
-        transactionId: const Value('ABC12345'),
+        network: 'jazzcash',
+        amountRaw: '1,500',
+        transactionId: 'ABC12345',
         receivedAt: 1700000000000,
-        ingestedAt: 1700000002000,
-        dedupeKey: dedupeKey,
-      );
+        now: 1700000002000,
+      )!;
 
-      final inserted2 = await db.insertLedgerPayment(payment2);
+      final inserted2 = await ledger.insertIfNew(payment2);
       expect(inserted2, false);
 
-      final paymentsAfterDup = await db.getAllPayments();
+      final paymentsAfterDup = await ledger.all();
       expect(paymentsAfterDup.length, 1);
     });
-
     test('screenshot_checks and foreign keys work (§6.2, §6.3)', () async {
       // Insert payment first
       final paymentId = await db.into(db.ledgerPayments).insert(
@@ -108,7 +115,7 @@ void main() {
         ),
       );
 
-      final usedMap = await db.getUsedReceiptsMap();
+      final usedMap = await used.all();
       expect(usedMap.containsKey('ABC12345'), true);
       expect(usedMap['ABC12345']?.checkId, checkId);
       expect(usedMap['ABC12345']?.source, UsedReceiptSource.fulfilled);

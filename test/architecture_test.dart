@@ -102,4 +102,37 @@ void main() {
       expect(bad, isEmpty, reason: bad.join('\n'));
     });
   });
+
+  group('data access goes through repository interfaces', () {
+    /// `state/data_providers.dart` is the composition root and the only
+    /// non-data file allowed to know the drift implementations.
+    const compositionRoot = 'state/data_providers.dart';
+    final consumers = libFiles.where((f) {
+      final r = _rel(f);
+      return (r.startsWith('ui/') || r.startsWith('state/')) && r != compositionRoot;
+    }).toList();
+
+    test('UI and state never import drift, the database or the drift repositories', () {
+      final bad = <String>[];
+      for (final f in consumers) {
+        for (final i in _imports(f)) {
+          final target = _resolveLocal(i);
+          final reachesData = i.uri.startsWith('package:drift') ||
+              (target != null &&
+                  (target.startsWith('core/db/') ||
+                      target == 'ledger/ledger_repository.dart' ||
+                      target == 'ledger/inbox_ingestor.dart'));
+          if (reachesData) bad.add('${i.file} imports ${i.uri}');
+        }
+      }
+      expect(bad, isEmpty, reason: bad.join('\n'));
+    });
+
+    test('repository interfaces live in the domain layer', () {
+      final text = File('lib/core/models/repositories.dart').readAsStringSync();
+      for (final name in ['Ledger', 'Check', 'UsedReceipt', 'Conflict', 'Settings', 'Lifecycle']) {
+        expect(text, contains('abstract interface class ${name}Repository'));
+      }
+    });
+  });
 }

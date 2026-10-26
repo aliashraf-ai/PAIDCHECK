@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../app_providers.dart';
-import '../../bridge/paidcheck_channel.dart';
+import '../../state/providers.dart';
 import '../kit/kit.dart';
 import '../verdict/owner_pin_sheet.dart';
 
@@ -48,10 +47,7 @@ class PrivacyDataScreen extends ConsumerWidget {
     );
     if (sure != true) return;
 
-    await PaidCheckBridge.setConsent(false);
-    await ref.read(databaseProvider).wipeAll();
-    await ref.read(pinServiceProvider).clear();
-    ref.invalidate(settingsProvider);
+    await ref.read(privacyActionsProvider).deleteAllData();
     if (context.mounted) {
       Navigator.of(context).popUntil((r) => r.isFirst);
     }
