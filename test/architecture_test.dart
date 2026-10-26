@@ -14,6 +14,7 @@ const domainPaths = <String>[
   'core/names.dart',
   'core/time.dart',
   'core/rules_shape.dart',
+  'matcher/',
 ];
 
 /// Imports a domain file may never use.

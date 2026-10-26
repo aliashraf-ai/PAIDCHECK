@@ -104,3 +104,20 @@ Checked the earlier partial work first (schema v2, migration, repositories, `tes
 **Module 3: ledger storage — DONE**
 
 ---
+
+## 4. matcher
+
+The matcher was a stub that always returned "No payment found". Built per PRD §9.3. One line per item:
+
+- Missing: `match()` returned `noPaymentFound` for everything. Now implements steps A (reuse: used TID, reused image), B (same-network TID: fulfilled → 4, claimed by another check → 5, amount mismatch or unreadable → 7 `TID_AMOUNT_MISMATCH`, else 1), C (composite: amount + exact case-insensitive name + digits rule + inclusive time window; 1 unclaimed → 2 with hold above the ceiling, 2+ → 3, claimed → 5, fulfilled → 4) and D (before setup or past lookback → 6, else 7), in strict order.
+- Purity: `lib/matcher/matcher.dart` (about 190 lines) imports only `core/models` and `core/names`; no I/O, clock, randomness or Flutter. Added `matcher/` to the domain set in `architecture_test.dart`, so that is enforced.
+- No TID can never be green: verdict 1 is only reachable inside step B, which requires a non-null TID.
+- Determinism: payments are sorted by id first, so caller order cannot change the verdict.
+- Added optional `selfCheckId` (not in PRD §9.2's signature): without it "claimed by a *different* check" cannot be decided, and a re-run would flag a check's own image hash and used receipt against itself. Listed under Decisions for Ali to confirm.
+- Tests: 15 in `test/matcher/matcher_test.dart` covering all 7 verdicts, both variants of verdict 7 (not found / amount mismatch), no-TID-never-green, exact names (one letter off, masked, missing), digits, window edges (inclusive; 1 ms beyond; no receipt time), ceiling boundary, stable candidate order, claimed/fulfilled composite, both "before setup" triggers and their boundaries, and a 3,000-case property test (fixed seed) for determinism and the PRD §9.3 invariants.
+- Verification: `flutter analyze` clean; `flutter test` all passing (see counts in the summary).
+- Deferred: PRD §16.2 scenarios 19-21 (confirm, re-use, link-then-conflict end to end) involve actions and DB transactions, which belong to the state module.
+
+**Module 4: matcher — DONE**
+
+---
