@@ -1,4 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- No network access until the license server exists (PRD 12.6, DECISIONS D1).
+         ML Kit's telemetry library (transport-backend-cct) adds both of these,
+         so they are removed here. When licensing lands, replace the INTERNET
+         line with a plain <uses-permission> for it. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+
     <application
         android:label="PaidCheck"
         android:name="${applicationName}"

@@ -121,3 +121,26 @@ The matcher was a stub that always returned "No payment found". Built per PRD §
 **Module 4: matcher — DONE**
 
 ---
+
+## 5. screenshot OCR
+
+`OcrService` returned `''` and `ReceiptExtractor` returned an empty `ReceiptFields` for everything, so the module was missing. Built per PRD §8. One line per item:
+
+- Missing extractor: `ReceiptExtractor` is now rules-driven (`receipt_rules.json`) and conservative. Network by keyword (one hit only; none or several falls back to every network's labels and flags several), TID / amount / payer name / payer digits by label on the same or the next line, time by the rule's `date_formats`. A field with more than one different value is left null and listed in `ambiguous`; a TID in there is "Couldn't read the transaction ID clearly". `fastPath` = amount plus TID or name, as in PRD §8.4.
+- Balances: any line mentioning a balance is never read, so an account balance on a receipt cannot become the amount (PRD §12.1).
+- Missing OCR engine: `OcrEngine` interface (pure) with `MlKitOcrEngine` (Latin, bundled model) as the only implementation. `ScreenshotReader` does OCR → extract → SHA-256 and returns fields and hash only; an OCR crash becomes `ocrFailed` (no exception, nothing logged).
+- Purity: everything except `mlkit_ocr_engine.dart` and `receipt_rules_loader.dart` is in the domain set of `architecture_test.dart` (no Flutter, drift, `dart:io`).
+- Split `receipt_rules.dart` (was parsing JSON and calling `rootBundle` in one class): pure model plus a separate loader. Deleted the `OcrService` stub.
+- Privacy: extraction and reading objects print `redacted`; OCR text exists only as locals inside `extract`/`read`.
+- **Package added: `google_mlkit_text_recognition` 0.17.1** (with `google_mlkit_commons`). Why: PRD §4 names it as the OCR engine; it is the on-device Latin recogniser with a bundled model.
+- **Found and fixed: that package's telemetry library (`transport-backend-cct`) added `INTERNET` and `ACCESS_NETWORK_STATE` to the release manifest**, breaking PRD §12.6 and DECISIONS D1. Both are now removed in `AndroidManifest.xml` (`tools:node="remove"`); the merged release manifest no longer has them. Asserted in the existing `manifest queries match the allowlist exactly` Kotlin test. When licensing lands, replace the INTERNET removal with a plain `<uses-permission>`.
+- Temp file: ML Kit reads encoded images from a file path, so the engine writes the bytes to a randomly named temp file and deletes it in `finally` (PRD §8.1: don't persist the image). Listed under Decisions for Ali to confirm.
+- Fixtures: added 3 PLACEHOLDER OCR fixtures (balance shown, two TIDs, two amounts) and 1 WhatsApp-compressed style fixture to `receipt_fixtures.json`.
+- Tests: 5 in `test/check/screenshot_ocr_test.dart` (all fixtures; never-guesses/balance/ambiguity/masked; time parsing and offset; reader + hash + OCR crash; fast path, network detection, shipped rules). Plus one assertion added to an existing Kotlin test.
+- Time zone: the receipt's printed time is read as device-local, default +05:00 (Pakistan, no DST); the caller can pass the real offset.
+- Verification: `flutter analyze` clean; `flutter test` 264 passed; `:app:testDebugUnitTest` and `:app:processReleaseMainManifest` BUILD SUCCESSFUL.
+- Deferred: running ML Kit on a device (needs the share/gallery flow, state module); real receipt formats come from the field test (PRD §15).
+
+**Module 5: screenshot OCR — DONE**
+
+---

@@ -28,5 +28,69 @@
       "payer_digits": "03451234567",
       "receipt_time_approx": true
     }
+  },
+  {
+    "id": "mz_receipt_balance_ignored",
+    "description": "PLACEHOLDER: bank receipt that also prints the account balance. The balance must never be read as the amount.",
+    "status": "PLACEHOLDER",
+    "network": "bank_meezan",
+    "ocr_text": "Meezan Bank\nFund Transfer Received\nAmount: PKR 3,200\nFrom: Bilal Ahmed\nReference No: MZ12345678\nAvailable Balance: PKR 98,765.00\nDate: 18/10/2026 10:02:11",
+    "expected": {
+      "network": "bank_meezan",
+      "tid": "MZ12345678",
+      "amount_paisa": 320000,
+      "payer_name": "Bilal Ahmed",
+      "payer_digits": null,
+      "receipt_time_approx": true,
+      "ambiguous": []
+    }
+  },
+  {
+    "id": "jc_receipt_two_tids",
+    "description": "PLACEHOLDER: two different TID-like values. The TID is left out and flagged, never guessed.",
+    "status": "PLACEHOLDER",
+    "network": "jazzcash",
+    "ocr_text": "JazzCash\nAmount: Rs 1,500.00\nFrom: Ahmed Khan\nTransaction ID: ABC123456789\nTID: XYZ987654321",
+    "expected": {
+      "network": "jazzcash",
+      "tid": null,
+      "amount_paisa": 150000,
+      "payer_name": "Ahmed Khan",
+      "payer_digits": null,
+      "receipt_time_approx": false,
+      "ambiguous": ["tid"]
+    }
+  },
+  {
+    "id": "jc_receipt_two_amounts",
+    "description": "PLACEHOLDER: two different amounts. The amount is left out and flagged.",
+    "status": "PLACEHOLDER",
+    "network": "jazzcash",
+    "ocr_text": "JazzCash\nAmount: Rs 1,500\nAmount: Rs 2,500\nFrom: Ahmed Khan\nTID: ABC123456789",
+    "expected": {
+      "network": "jazzcash",
+      "tid": "ABC123456789",
+      "amount_paisa": null,
+      "payer_name": "Ahmed Khan",
+      "payer_digits": null,
+      "receipt_time_approx": false,
+      "ambiguous": ["amount"]
+    }
+  },
+  {
+    "id": "jc_receipt_whatsapp_compressed",
+    "description": "PLACEHOLDER: OCR of a WhatsApp-compressed image: no colons, labels and values on separate lines, stray noise lines.",
+    "status": "PLACEHOLDER",
+    "network": "jazzcash",
+    "ocr_text": "Jazz Cash\n~~ 9:41 ~~\nAmount\nRs 2,500\nFrom\nAyesha Khan\nTrx ID\n8T4K2M9QXL\n20/10/2026 14:30",
+    "expected": {
+      "network": "jazzcash",
+      "tid": "8T4K2M9QXL",
+      "amount_paisa": 250000,
+      "payer_name": "Ayesha Khan",
+      "payer_digits": null,
+      "receipt_time_approx": true,
+      "ambiguous": []
+    }
   }
 ]

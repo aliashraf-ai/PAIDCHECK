@@ -1,42 +1,82 @@
-/// Receipt rules loader (§8.3).
+/// Receipt extraction rules (PRD §8.3), parsed from `receipt_rules.json`.
 ///
-/// Loads and parses receipt_rules.json for the receipt extractor.
-/// Implementation deferred to M4.
+/// Pure: takes decoded JSON. Loading the asset is `receipt_rules_loader.dart`.
+/// Real wallet/bank formats arrive as edits to the JSON, never as code.
 library;
 
-import 'dart:convert';
-import 'package:flutter/services.dart';
+import '../core/models/models.dart';
 
-/// Receipt extraction rules loaded from assets/rules/receipt_rules.json.
+/// Labels and formats for one network.
+class NetworkRules {
+  final PaymentNetwork network;
+  final List<String> detectionKeywords;
+  final List<String> tidLabels;
+  final List<String> amountLabels;
+  final List<String> payerNameLabels;
+  final List<String> payerDigitsLabels;
+  final List<String> dateFormats;
+
+  /// Optional: what a transaction ID looks like on this network. When absent
+  /// the extractor accepts any 6+ character letters/digits token containing a
+  /// digit.
+  final RegExp? tidPattern;
+
+  /// False while the rules are still `PLACEHOLDER`.
+  final bool verified;
+
+  const NetworkRules({
+    required this.network,
+    required this.detectionKeywords,
+    required this.tidLabels,
+    required this.amountLabels,
+    required this.payerNameLabels,
+    required this.payerDigitsLabels,
+    required this.dateFormats,
+    this.tidPattern,
+    this.verified = false,
+  });
+
+  factory NetworkRules.fromJson(String id, Map<String, dynamic> json) {
+    List<String> list(String key) =>
+        (json[key] as List?)?.whereType<String>().toList() ?? const [];
+    final pattern = json['tid_pattern'];
+    return NetworkRules(
+      network: PaymentNetwork.fromString(id),
+      detectionKeywords: list('detection_keywords'),
+      tidLabels: list('tid_labels'),
+      amountLabels: list('amount_labels'),
+      payerNameLabels: list('payer_name_labels'),
+      payerDigitsLabels: list('payer_digits_labels'),
+      dateFormats: list('date_formats'),
+      tidPattern: pattern is String ? RegExp(pattern) : null,
+      verified: json['status'] == 'VERIFIED',
+    );
+  }
+}
+
 class ReceiptRules {
-  Map<String, dynamic>? _rules;
+  final List<NetworkRules> networks;
 
-  /// Load rules from the asset bundle.
-  Future<void> load() async {
-    final jsonStr = await rootBundle.loadString('assets/rules/receipt_rules.json');
-    _rules = jsonDecode(jsonStr) as Map<String, dynamic>;
+  /// Lines containing any of these are never read for values: a balance
+  /// shown on a receipt must not be mistaken for the amount (PRD §12.1).
+  static const ignoreKeywords = ['balance', 'avl bal', 'available'];
+
+  const ReceiptRules(this.networks);
+
+  factory ReceiptRules.fromJson(Map<String, dynamic> json) {
+    final nets = json['networks'];
+    if (nets is! Map) return const ReceiptRules([]);
+    return ReceiptRules([
+      for (final e in nets.entries)
+        if (e.value is Map)
+          NetworkRules.fromJson(e.key as String, Map<String, dynamic>.from(e.value as Map)),
+    ]);
   }
 
-  /// Get rules for a specific network.
-  Map<String, dynamic>? getRulesForNetwork(String network) {
-    if (_rules == null) return null;
-    final networks = _rules!['networks'] as Map<String, dynamic>?;
-    return networks?[network] as Map<String, dynamic>?;
-  }
-
-  /// Get all network detection keywords for auto-detection.
-  Map<String, List<String>> getAllDetectionKeywords() {
-    if (_rules == null) return {};
-    final networks = _rules!['networks'] as Map<String, dynamic>?;
-    if (networks == null) return {};
-
-    final result = <String, List<String>>{};
-    for (final entry in networks.entries) {
-      final rules = entry.value as Map<String, dynamic>;
-      final keywords = (rules['detection_keywords'] as List<dynamic>?)
-          ?.cast<String>() ?? [];
-      result[entry.key] = keywords;
+  NetworkRules? forNetwork(PaymentNetwork n) {
+    for (final r in networks) {
+      if (r.network == n) return r;
     }
-    return result;
+    return null;
   }
 }

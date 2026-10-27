@@ -15,6 +15,13 @@ const domainPaths = <String>[
   'core/time.dart',
   'core/rules_shape.dart',
   'matcher/',
+  // Screenshot OCR: everything except the ML Kit engine and the asset loader.
+  'check/image_hash.dart',
+  'check/ocr_engine.dart',
+  'check/receipt_extractor.dart',
+  'check/receipt_rules.dart',
+  'check/receipt_time.dart',
+  'check/screenshot_reader.dart',
 ];
 
 /// Imports a domain file may never use.
