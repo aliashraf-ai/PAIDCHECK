@@ -122,6 +122,15 @@ abstract interface class SettingsRepository {
   Future<String?> getRaw(String key);
 }
 
+/// Free checks used per week (`free_usage`). Not cleared by "Delete all
+/// PaidCheck data", so wiping the app's data does not hand out new checks.
+abstract interface class FreeUsageRepository {
+  /// Free checks used in the week that starts at [weekStart] (UTC ms).
+  Future<int> usedIn(int weekStart);
+
+  Future<void> increment(int weekStart);
+}
+
 /// Retention and "Delete all PaidCheck data" (PRD §6.8).
 abstract interface class LifecycleRepository {
   /// Applies the retention rules as of [now]. Safe to run on every start.

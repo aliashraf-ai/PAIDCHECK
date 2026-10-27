@@ -1,0 +1,13 @@
+{
+  "name": "paidcheck-license",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --experimental-strip-types test/",
+    "keygen": "node scripts/keygen.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

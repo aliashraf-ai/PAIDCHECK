@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../bridge/inbox_port.dart';
 import '../core/db/check_repository.dart';
 import '../core/db/database.dart';
+import '../core/db/free_usage_repository.dart';
 import '../core/db/lifecycle_repository.dart';
 import '../core/db/receipt_repositories.dart';
 import '../core/db/settings_repository.dart';
@@ -39,6 +40,9 @@ final conflictRepositoryProvider = Provider<ConflictRepository>(
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
     (ref) => DriftSettingsRepository(ref.watch(databaseProvider)));
+
+final freeUsageRepositoryProvider = Provider<FreeUsageRepository>(
+    (ref) => DriftFreeUsageRepository(ref.watch(databaseProvider)));
 
 final lifecycleRepositoryProvider = Provider<LifecycleRepository>(
     (ref) => DriftLifecycleRepository(ref.watch(databaseProvider)));

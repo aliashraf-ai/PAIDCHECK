@@ -3,18 +3,16 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../kit/kit.dart';
 
-/// PaidCheck Pro paywall (S4). Price, period, auto-renewal and how to cancel
-/// are all on screen (Play subscription disclosure, PRD 10.2 / 12.1).
+/// PaidCheck Pro (S4). Pro is switched on with a license key, so the screen
+/// has no price, purchase button or payment link.
 class PaywallScreen extends StatelessWidget {
   /// True when opened because the free checks ran out.
   final bool limitReached;
-  final VoidCallback onUpgrade;
-  final VoidCallback onRestore;
+  final VoidCallback onEnterKey;
 
   const PaywallScreen({
     super.key,
-    required this.onUpgrade,
-    required this.onRestore,
+    required this.onEnterKey,
     this.limitReached = false,
   });
 
@@ -33,8 +31,7 @@ class PaywallScreen extends StatelessWidget {
       topBanner: null,
       note: 'Free checks reset every Monday',
       actions: [
-        AppButton(label: 'Upgrade with Google Play', onPressed: onUpgrade),
-        AppButton(label: 'Restore purchase', kind: AppButtonKind.ghost, onPressed: onRestore),
+        AppButton(label: 'Enter license key', onPressed: onEnterKey),
       ],
       children: [
         Align(
@@ -94,34 +91,8 @@ class PaywallScreen extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.goldTint,
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: AppColors.gold, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Monthly', style: AppText.title),
-                    Text(
-                      'About Rs 33 a day',
-                      style: AppText.small.copyWith(color: AppColors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              Text('Rs 1,000', style: AppText.h1.copyWith(fontWeight: FontWeight.w800)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
         Text(
-          'Renews automatically every month until cancelled. Cancel anytime in Google Play.',
+          'Already have a license key? Enter it here. Pro then works offline.',
           textAlign: TextAlign.center,
           style: AppText.caption.copyWith(color: AppColors.textTertiary),
         ),

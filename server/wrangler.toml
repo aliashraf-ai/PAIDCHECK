@@ -1,0 +1,16 @@
+name = "paidcheck-license"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+SIGNING_KID = "k1"
+
+# Create the namespace with `npx wrangler kv namespace create KEYS`
+# and paste the id it prints below.
+[[kv_namespaces]]
+binding = "KEYS"
+id = "PASTE_KV_NAMESPACE_ID_HERE"
+
+# Secrets are NOT set here. Use `npx wrangler secret put <NAME>`:
+#   ADMIN_SECRET, HMAC_SECRET, SIGNING_PRIVATE_KEY

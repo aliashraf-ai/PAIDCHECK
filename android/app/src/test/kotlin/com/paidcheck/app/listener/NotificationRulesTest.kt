@@ -88,8 +88,13 @@ class NotificationRulesTest {
         val manifest = File(root, "android/app/src/main/AndroidManifest.xml").readText()
 
         assertFalse("QUERY_ALL_PACKAGES is forbidden", manifest.contains("QUERY_ALL_PACKAGES"))
-        // ML Kit's telemetry library adds INTERNET; it must stay removed until licensing (PRD 12.6).
-        assertTrue(Regex("""android.permission.INTERNET"\s+tools:node="remove"""").containsMatchIn(manifest))
+        // INTERNET is for the license server only (PRD 12.6): declared plainly, and every
+        // other HTTPS host is cut off by the network security config (ML Kit telemetry).
+        assertTrue(Regex("""android.permission.INTERNET"\s*/>""").containsMatchIn(manifest))
+        assertTrue(Regex("""ACCESS_NETWORK_STATE"\s+tools:node="remove"""").containsMatchIn(manifest))
+        assertTrue(manifest.contains("""android:networkSecurityConfig="@xml/network_security_config""""))
+        val nsc = File(root, "android/app/src/main/res/xml/network_security_config.xml").readText()
+        assertTrue(Regex("""<base-config[^>]*>\s*<trust-anchors\s*/>""").containsMatchIn(nsc))
         val queried = Regex("""<package\s+android:name="([^"]+)"""")
             .findAll(manifest).map { it.groupValues[1] }.toSet()
         assertEquals(rules.walletPackages, queried)

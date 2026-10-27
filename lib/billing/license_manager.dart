@@ -1,0 +1,134 @@
+import '../core/time.dart';
+import 'install_id.dart';
+import 'license_api.dart';
+import 'plan_token.dart';
+import 'secret_store.dart';
+import 'trusted_clock.dart';
+
+enum LicenseStatus { none, active, expired, revoked }
+
+class LicenseState {
+  final LicenseStatus status;
+
+  /// Token expiry (UTC ms) while [status] is active or expired.
+  final int? expiresAt;
+
+  const LicenseState(this.status, [this.expiresAt]);
+
+  static const none = LicenseState(LicenseStatus.none);
+
+  bool get isPro => status == LicenseStatus.active;
+}
+
+enum ActivationResult { activated, invalidKey, revoked, boundElsewhere, rateLimited, offline }
+
+/// Holds the license key and the signed token. Pro is on only while a
+/// token verifies offline (signature, this install, not expired); the server
+/// is asked again about once a day and a revoked key turns Pro off.
+class LicenseManager {
+  static const refreshAfter = Span.day;
+  static const retryAfter = Span.hour;
+  static const _kKey = 'license_key';
+  static const _kToken = 'license_token';
+  static const _kRevoked = 'license_revoked';
+
+  final SecretStore _store;
+  final LicenseApi _api;
+  final TokenVerifier _verifier;
+  final InstallId _install;
+  final TrustedClock _clock;
+  int _lastAttempt = 0;
+
+  LicenseManager({
+    required this._store,
+    required this._api,
+    required this._verifier,
+    required this._install,
+    required this._clock,
+  });
+
+  static String tidyKey(String raw) => raw.trim().toUpperCase();
+
+  Future<PlanToken?> _token({bool allowExpired = false}) async {
+    final raw = await _store.read(_kToken);
+    if (raw == null) return null;
+    final t = await _verifier.verify(
+      raw,
+      installId: await _install.get(),
+      now: _clock.nowMillis(),
+      allowExpired: allowExpired,
+    );
+    if (t != null) _clock.observe(t.iat);
+    return t;
+  }
+
+  Future<LicenseState> state() async {
+    if (await _store.read(_kRevoked) == '1') return const LicenseState(LicenseStatus.revoked);
+    final t = await _token(allowExpired: true);
+    if (t == null) return LicenseState.none;
+    final active = t.exp > _clock.nowMillis();
+    return LicenseState(active ? LicenseStatus.active : LicenseStatus.expired, t.exp);
+  }
+
+  Future<ActivationResult> activate(String rawKey) async {
+    final key = tidyKey(rawKey);
+    final reply = await _api.activate(key: key, installId: await _install.get());
+    switch (reply.outcome) {
+      case LicenseOutcome.ok:
+        final stored = await _accept(reply.token, key);
+        return stored ? ActivationResult.activated : ActivationResult.offline;
+      case LicenseOutcome.invalidKey:
+        return ActivationResult.invalidKey;
+      case LicenseOutcome.revoked:
+        return ActivationResult.revoked;
+      case LicenseOutcome.boundElsewhere:
+        return ActivationResult.boundElsewhere;
+      case LicenseOutcome.rateLimited:
+        return ActivationResult.rateLimited;
+      case LicenseOutcome.unreachable:
+        return ActivationResult.offline;
+    }
+  }
+
+  /// Silent daily refresh. Never throws; failures keep the current token.
+  Future<void> refreshIfDue() async {
+    try {
+      final key = await _store.read(_kKey);
+      if (key == null || await _store.read(_kRevoked) == '1') return;
+      final now = _clock.nowMillis();
+      if (now - _lastAttempt < retryAfter) return;
+
+      final t = await _token();
+      if (t != null && now - t.iat < refreshAfter) return;
+
+      _lastAttempt = now;
+      final reply = await _api.refresh(key: key, installId: await _install.get());
+      switch (reply.outcome) {
+        case LicenseOutcome.ok:
+          await _accept(reply.token, key);
+        case LicenseOutcome.revoked:
+          await _store.delete(_kToken);
+          await _store.write(_kRevoked, '1');
+        case LicenseOutcome.invalidKey || LicenseOutcome.boundElsewhere:
+          // The key no longer belongs to this phone: Pro off, token kept out.
+          await _store.delete(_kToken);
+        case LicenseOutcome.rateLimited || LicenseOutcome.unreachable:
+          break;
+      }
+    } catch (_) {
+      // Silent by design (PRD 13.6).
+    }
+  }
+
+  /// Stores [token] only if it verifies for this install.
+  Future<bool> _accept(String? token, String key) async {
+    if (token == null) return false;
+    final t = await _verifier.verify(token, installId: await _install.get(), now: _clock.nowMillis());
+    if (t == null) return false;
+    await _store.write(_kKey, key);
+    await _store.write(_kToken, token);
+    await _store.delete(_kRevoked);
+    _clock.observe(t.iat);
+    return true;
+  }
+}

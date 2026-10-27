@@ -22,6 +22,16 @@ const domainPaths = <String>[
   'check/receipt_rules.dart',
   'check/receipt_time.dart',
   'check/screenshot_reader.dart',
+  // Licensing logic. license_client.dart (network) and secure_secret_store.dart
+  // (platform storage) are the only billing files outside the domain layer.
+  'billing/install_id.dart',
+  'billing/license_api.dart',
+  'billing/license_config.dart',
+  'billing/license_manager.dart',
+  'billing/plan_gate.dart',
+  'billing/plan_token.dart',
+  'billing/secret_store.dart',
+  'billing/trusted_clock.dart',
 ];
 
 /// Imports a domain file may never use.
@@ -104,6 +114,47 @@ void main() {
           final target = _resolveLocal(i);
           if (target != null && !_inSet(target, domainPaths)) {
             bad.add('${i.file} imports ${i.uri} (outside the domain layer)');
+          }
+        }
+      }
+      expect(bad, isEmpty, reason: bad.join('\n'));
+    });
+  });
+
+  group('licensing is isolated and is the only networking (PRD 4, 12.6, 13)', () {
+    const client = 'billing/license_client.dart';
+
+    test('only license_client.dart uses the network, and it sends only {key, installId}', () {
+      final networking = RegExp(
+        r'HttpClient|HttpOverrides|WebSocket|Socket\.connect|RawSocket|package:http/|package:dio|package:web_socket',
+      );
+      final bad = <String>[];
+      for (final f in libFiles) {
+        final r = _rel(f);
+        if (r != client && networking.hasMatch(f.readAsStringSync())) bad.add(r);
+      }
+      expect(bad, isEmpty, reason: 'networking outside $client: ${bad.join(', ')}');
+
+      final source = File('lib/$client').readAsStringSync();
+      final body = RegExp(r'jsonEncode\(\{([^}]*)\}\)').allMatches(source).toList();
+      expect(body, hasLength(1));
+      expect(body.single.group(1)!.replaceAll(RegExp(r'\s'), ''), "'key':key,'installId':installId");
+      expect(source, contains("_base.scheme != 'https'"));
+    });
+
+    test('lib/billing imports nothing from ledger, check, matcher, demo or the database', () {
+      final bad = <String>[];
+      for (final f in libFiles.where((f) => _rel(f).startsWith('billing/'))) {
+        for (final i in _imports(f)) {
+          final t = _resolveLocal(i);
+          if (i.uri.startsWith('package:drift') ||
+              (t != null &&
+                  (t.startsWith('ledger/') ||
+                      t.startsWith('check/') ||
+                      t.startsWith('matcher/') ||
+                      t.startsWith('demo/') ||
+                      t.startsWith('core/db/')))) {
+            bad.add('${i.file} imports ${i.uri}');
           }
         }
       }

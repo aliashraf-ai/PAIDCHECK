@@ -4,25 +4,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../state/providers.dart';
 import '../kit/kit.dart';
+import 'license_key_screen.dart';
+import 'license_text.dart';
 import 'paywall_screen.dart';
 
-/// Subscription (S5). Pro users see their plan; free users are shown the
-/// paywall instead of an empty plan card.
+/// License (S5). Pro users see their plan and when it runs out; everyone
+/// else is shown the screen that takes a license key.
 class SubscriptionScreen extends ConsumerWidget {
-  final VoidCallback onUpgrade;
-  final VoidCallback onRestore;
-
-  /// Plan facts come from the verified license once billing lands (M7).
-  final String renewsText;
   final int checks;
   final int problemsCaught;
   final int reusedStopped;
 
   const SubscriptionScreen({
     super.key,
-    required this.onUpgrade,
-    required this.onRestore,
-    this.renewsText = 'Renews monthly · Rs 1,000 / month',
     this.checks = 0,
     this.problemsCaught = 0,
     this.reusedStopped = 0,
@@ -30,10 +24,15 @@ class SubscriptionScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isPro = ref.watch(planProvider).asData?.value.isPro ?? false;
-    if (!isPro) {
-      return PaywallScreen(onUpgrade: onUpgrade, onRestore: onRestore);
+    final plan = ref.watch(planProvider).asData?.value;
+    if (!(plan?.isPro ?? false)) {
+      return PaywallScreen(
+        onEnterKey: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const LicenseKeyScreen()),
+        ),
+      );
     }
+    final renewsText = describeLicense(plan).detail ?? 'Pro is on';
 
     Widget stat(String value, String label, Color color) => Expanded(
           child: AppCard(
@@ -50,16 +49,8 @@ class SubscriptionScreen extends ConsumerWidget {
         );
 
     return ScreenFrame(
-      title: 'Subscription',
+      title: 'License',
       onBack: () => Navigator.of(context).maybePop(),
-      actions: [
-        AppButton(
-          label: 'Manage in Google Play',
-          kind: AppButtonKind.secondary,
-          onPressed: onUpgrade,
-        ),
-        AppButton(label: 'Restore purchase', kind: AppButtonKind.ghost, onPressed: onRestore),
-      ],
       children: [
         Container(
           padding: const EdgeInsets.all(16),
@@ -106,7 +97,7 @@ class SubscriptionScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         const NoteBanner(
-          'Rs 1,000 a month is less than one bad order. Thanks for supporting a solo developer.',
+          'PaidCheck renews this license by itself when you are online. Thanks for supporting a solo developer.',
         ),
       ],
     );

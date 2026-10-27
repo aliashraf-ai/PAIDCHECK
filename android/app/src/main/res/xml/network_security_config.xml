@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PaidCheck talks to one host: the license server (PRD 4, 12.6).
+     The base config trusts no certificate authority, so any other HTTPS
+     connection made through Android's networking stack (for example ML Kit's
+     usage reporting) cannot complete. Only the license host is trusted.
+     The app's own license client is Dart, which has its own trust store and
+     is limited to licenseServerUrl in lib/billing/license_config.dart.
+     If you use a custom domain instead of workers.dev, add it below. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors />
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">workers.dev</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,13 @@
+{
+  "publicKey": "8WDtumOZbHpgsmtB8EQxIC/oxseDP4ff++oe0rFIp78=",
+  "token": "eyJ2IjoxLCJraWQiOiJrMSIsInR5cGUiOiJwcm8iLCJwa2ciOiJjb20ucGFpZGNoZWNrLmFwcCIsImluc3RhbGwiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTc5MzUyMzYwMDAwMCwiZXhwIjoxNzk0MTI4NDAwMDAwfQ.q3jTO7dCOLtR3YnNWjEqtZTLnqYTcHGfxJx3VPkDoHJ03_JNGXK35OFZHXtC6Y3MvoziT1S8vF2wjM2DKsFRAQ",
+  "payload": {
+    "v": 1,
+    "kid": "k1",
+    "type": "pro",
+    "pkg": "com.paidcheck.app",
+    "install": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "iat": 1793523600000,
+    "exp": 1794128400000
+  }
+}

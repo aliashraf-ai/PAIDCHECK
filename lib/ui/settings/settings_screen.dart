@@ -11,6 +11,7 @@ import '../kit/kit.dart';
 import '../ledger/ledger_screen.dart';
 import '../simulator/notification_simulator_screen.dart';
 import '../onboarding/create_pin_screen.dart';
+import '../paywall/license_text.dart';
 import '../paywall/subscription_screen.dart';
 import '../verdict/owner_pin_sheet.dart';
 import 'matching_rules_screen.dart';
@@ -20,10 +21,7 @@ import 'wallet_apps_screen.dart';
 /// Settings (S1). Anything that changes matching, wallet apps or the PIN
 /// asks for the Owner PIN first (§10.2 item 11).
 class SettingsScreen extends ConsumerWidget {
-  final VoidCallback onUpgrade;
-  final VoidCallback onRestore;
-
-  const SettingsScreen({super.key, required this.onUpgrade, required this.onRestore});
+  const SettingsScreen({super.key});
 
   Future<void> _gated(
     BuildContext context,
@@ -189,13 +187,11 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => _pickLanguage(context, ref, s.language),
             ),
             ListRow(
-              title: 'Subscription',
-              trailing: value((plan?.isPro ?? false) ? 'Pro' : 'Free'),
+              title: 'License',
+              subtitle: describeLicense(plan).detail,
+              trailing: value(describeLicense(plan).label),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SubscriptionScreen(
-                  onUpgrade: onUpgrade,
-                  onRestore: onRestore,
-                ),
+                builder: (_) => const SubscriptionScreen(),
               )),
             ),
             ListRow(

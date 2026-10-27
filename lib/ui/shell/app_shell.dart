@@ -6,6 +6,7 @@ import '../history/check_detail_screen.dart';
 import '../history/history_screen.dart';
 import '../home/home_screen.dart';
 import '../kit/kit.dart';
+import '../paywall/license_key_screen.dart';
 import '../paywall/paywall_screen.dart';
 import '../payments/payments_screen.dart';
 import '../settings/settings_screen.dart';
@@ -53,17 +54,17 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       // Native side not reachable (e.g. tests); the UI still renders.
     }
     ref.invalidate(listenerHealthProvider);
-  }
-
-  void _billingNotReady() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Google Play Billing isn't connected in this build yet.")),
-    );
+    // Silent daily license refresh; failures change nothing (PRD 13.6).
+    ref.read(planActionsProvider).refreshSilently();
   }
 
   void _openPaywall() {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PaywallScreen(onUpgrade: _billingNotReady, onRestore: _billingNotReady),
+      builder: (_) => PaywallScreen(
+        onEnterKey: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const LicenseKeyScreen()),
+        ),
+      ),
     ));
   }
 
@@ -107,7 +108,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
               onCheckScreenshot: () => setState(() => _tab = 0),
             ),
             PaymentsScreen(onUpgrade: _openPaywall),
-            SettingsScreen(onUpgrade: _billingNotReady, onRestore: _billingNotReady),
+            const SettingsScreen(),
           ],
         ),
         bottomNavigationBar: BottomNav(

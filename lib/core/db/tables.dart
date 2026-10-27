@@ -97,3 +97,15 @@ class Settings extends Table {
   @override
   Set<Column> get primaryKey => {key};
 }
+
+/// Free checks used per week. Deliberately outside "Delete all PaidCheck
+/// data" so clearing the app's data does not give new free checks (PRD 13.1).
+@DataClassName('FreeUsageRow')
+class FreeUsage extends Table {
+  /// Monday 00:00 Pakistan time, as UTC epoch milliseconds.
+  IntColumn get weekStart => integer()();
+  IntColumn get used => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {weekStart};
+}

@@ -144,3 +144,30 @@ The matcher was a stub that always returned "No payment found". Built per PRD §
 **Module 5: screenshot OCR — DONE**
 
 ---
+
+## Module 6: licensing (simple license-key version, replaces PRD §13 Play Billing + free-quota server)
+
+Verdict: missing → built. Scope was changed by the owner: license keys sold and issued by hand instead of Google Play Billing and the weekly free-quota server.
+
+- **App (`lib/billing/`)**: `plan_token.dart` (offline Ed25519 verify: signature, `kid`, package, install, type, `exp`; public keys split and joined at runtime; rotation via several `kid`s), `trusted_clock.dart` (max of device clock, newest ledger/check time, token `iat`; persisted, never moves back), `install_id.dart` (random 128-bit, secure storage), `license_manager.dart` (activate, silent refresh when the token is over 24 h old with a 1 h retry throttle, revoked/expired handling), `plan_gate.dart` (`canStartCheck`, `canViewPayments`, `recordCountedCheck`; 5 free checks per Monday-00:00-PKT week), `license_client.dart` (the only networking file; one host, HTTPS only, body exactly `{key, installId}`), interfaces `license_api.dart`, `secret_store.dart`.
+- **Storage**: `free_usage(week_start PK, used)` via schema v3 migration (`createTable`, no drop). `deleteAll()` does not touch it. The license key and token live in secure storage, not the DB.
+- **State/UI**: `plan_providers.dart` now backed by the gate; silent refresh on start and resume (AppShell). New "Enter license key" screen. Paywall has no price, no purchase or restore button. Settings row "License" shows status and "Valid until <date>". Pro screen shows expiry.
+- **Server (`server/`)**: Cloudflare Worker + KV. `/v1/activate`, `/v1/refresh`, `/admin` (Basic auth with `ADMIN_SECRET`, create/list/revoke/unbind). Keys stored as HMAC only; secrets only in `wrangler secret`; no request logging; 20 failed key tries per IP per hour then `rate_limited`. Deploy steps in `server/README.md`.
+- **Manifest**: `INTERNET` is now declared (licensing needs it); `ACCESS_NETWORK_STATE` stays removed. New `network_security_config.xml` trusts no CA except for `workers.dev`, so ML Kit's usage reporting (Java networking) cannot connect anywhere else. Dart's own HTTP client is unaffected and is limited to `licenseServerUrl`. Kotlin manifest test updated to match (stricter, not weaker).
+- **Tests (9 new)**: `test/billing/licensing_test.dart` (4: token verifier against a token produced by the server's own signing code; gate and weeks; license lifecycle; `free_usage` migration + survives delete-all), `test/architecture_test.dart` (2: only `license_client.dart` uses the network with exactly `{key, installId}`; billing imports nothing from ledger/check/matcher/demo/db), `server/test/license.test.ts` (3). `database_test.dart` schema version 2 → 3. `ui_layout_test.dart` Paywall constructor updated for the new parameter.
+- **Package added**: none in the app (`cryptography` and `flutter_secure_storage` were already there). Server dev dependency: `wrangler`.
+- Verification: `flutter analyze` clean; `flutter test` 270 passed; server `npm test` 3 passed; `:app:testDebugUnitTest` OK; merged release manifest has INTERNET and no ACCESS_NETWORK_STATE.
+- Deferred: call sites for `PlanGate.canStartCheck()` before OCR (share intake, gallery, Check button, review form), `recordCountedCheck()` when a counted check is stored, and Payments rows using `canViewPayments()` → state module (7), since the check flow does not exist yet. `PlanGate` is ready. No on-device run of activation yet (needs a deployed Worker).
+
+Decisions for Ali to confirm (module 6):
+1. **Google Play payments policy.** Selling Pro with license keys outside Google Play Billing, for an app distributed on Play, is likely not allowed for digital features (PRD §12 says "Pro sold only through Google Play Billing"). The app now shows no price, payment link or "buy" text, which keeps it neutral, but Play may still reject the model. Safest options: sideload/direct distribution, or Play Billing later.
+2. **Free checks are only enforced on the phone.** The PRD's per-phone server record is gone, so clearing app data or reinstalling resets the weekly free count (Delete all data does not). Say so if you want a server-side free quota back.
+3. **PRD §13.6 token storage**: tokens are kept in secure storage, not a `plan_tokens` table (billing may not import the DB).
+4. **Delete all data keeps the license** and the install ID; the PRD said plan tokens are deleted.
+5. **7-day tokens, refreshed daily** (the PRD had 7 days only in week one and 30 days after). A phone offline for more than 7 days loses Pro until it is online once.
+6. **Network lock-down** via `network_security_config.xml` is untested on a device; if the license host is not under `workers.dev`, add the domain there.
+7. `licenseServerUrl` and the public key are placeholders until you deploy; until then Pro cannot be switched on and nothing is sent.
+
+**Module 6: licensing — DONE**
+
+---

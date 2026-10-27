@@ -3018,6 +3018,201 @@ class SettingsCompanion extends UpdateCompanion<SettingRow> {
   }
 }
 
+class $FreeUsageTable extends FreeUsage
+    with TableInfo<$FreeUsageTable, FreeUsageRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FreeUsageTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _weekStartMeta = const VerificationMeta(
+    'weekStart',
+  );
+  @override
+  late final GeneratedColumn<int> weekStart = GeneratedColumn<int>(
+    'week_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _usedMeta = const VerificationMeta('used');
+  @override
+  late final GeneratedColumn<int> used = GeneratedColumn<int>(
+    'used',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [weekStart, used];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'free_usage';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FreeUsageRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('week_start')) {
+      context.handle(
+        _weekStartMeta,
+        weekStart.isAcceptableOrUnknown(data['week_start']!, _weekStartMeta),
+      );
+    }
+    if (data.containsKey('used')) {
+      context.handle(
+        _usedMeta,
+        used.isAcceptableOrUnknown(data['used']!, _usedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {weekStart};
+  @override
+  FreeUsageRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FreeUsageRow(
+      weekStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}week_start'],
+      )!,
+      used: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}used'],
+      )!,
+    );
+  }
+
+  @override
+  $FreeUsageTable createAlias(String alias) {
+    return $FreeUsageTable(attachedDatabase, alias);
+  }
+}
+
+class FreeUsageRow extends DataClass implements Insertable<FreeUsageRow> {
+  /// Monday 00:00 Pakistan time, as UTC epoch milliseconds.
+  final int weekStart;
+  final int used;
+  const FreeUsageRow({required this.weekStart, required this.used});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['week_start'] = Variable<int>(weekStart);
+    map['used'] = Variable<int>(used);
+    return map;
+  }
+
+  FreeUsageCompanion toCompanion(bool nullToAbsent) {
+    return FreeUsageCompanion(weekStart: Value(weekStart), used: Value(used));
+  }
+
+  factory FreeUsageRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FreeUsageRow(
+      weekStart: serializer.fromJson<int>(json['weekStart']),
+      used: serializer.fromJson<int>(json['used']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'weekStart': serializer.toJson<int>(weekStart),
+      'used': serializer.toJson<int>(used),
+    };
+  }
+
+  FreeUsageRow copyWith({int? weekStart, int? used}) => FreeUsageRow(
+    weekStart: weekStart ?? this.weekStart,
+    used: used ?? this.used,
+  );
+  FreeUsageRow copyWithCompanion(FreeUsageCompanion data) {
+    return FreeUsageRow(
+      weekStart: data.weekStart.present ? data.weekStart.value : this.weekStart,
+      used: data.used.present ? data.used.value : this.used,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FreeUsageRow(')
+          ..write('weekStart: $weekStart, ')
+          ..write('used: $used')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(weekStart, used);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FreeUsageRow &&
+          other.weekStart == this.weekStart &&
+          other.used == this.used);
+}
+
+class FreeUsageCompanion extends UpdateCompanion<FreeUsageRow> {
+  final Value<int> weekStart;
+  final Value<int> used;
+  const FreeUsageCompanion({
+    this.weekStart = const Value.absent(),
+    this.used = const Value.absent(),
+  });
+  FreeUsageCompanion.insert({
+    this.weekStart = const Value.absent(),
+    this.used = const Value.absent(),
+  });
+  static Insertable<FreeUsageRow> custom({
+    Expression<int>? weekStart,
+    Expression<int>? used,
+  }) {
+    return RawValuesInsertable({
+      if (weekStart != null) 'week_start': weekStart,
+      if (used != null) 'used': used,
+    });
+  }
+
+  FreeUsageCompanion copyWith({Value<int>? weekStart, Value<int>? used}) {
+    return FreeUsageCompanion(
+      weekStart: weekStart ?? this.weekStart,
+      used: used ?? this.used,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (weekStart.present) {
+      map['week_start'] = Variable<int>(weekStart.value);
+    }
+    if (used.present) {
+      map['used'] = Variable<int>(used.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FreeUsageCompanion(')
+          ..write('weekStart: $weekStart, ')
+          ..write('used: $used')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$PaidCheckDatabase extends GeneratedDatabase {
   _$PaidCheckDatabase(QueryExecutor e) : super(e);
   $PaidCheckDatabaseManager get managers => $PaidCheckDatabaseManager(this);
@@ -3028,6 +3223,7 @@ abstract class _$PaidCheckDatabase extends GeneratedDatabase {
   late final $UsedReceiptsTable usedReceipts = $UsedReceiptsTable(this);
   late final $ConflictsTable conflicts = $ConflictsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
+  late final $FreeUsageTable freeUsage = $FreeUsageTable(this);
   late final Index idxLedgerReceivedAt = Index(
     'idx_ledger_received_at',
     'CREATE INDEX idx_ledger_received_at ON ledger_payments (received_at)',
@@ -3058,6 +3254,7 @@ abstract class _$PaidCheckDatabase extends GeneratedDatabase {
     usedReceipts,
     conflicts,
     settings,
+    freeUsage,
     idxLedgerReceivedAt,
     idxLedgerTid,
     idxChecksImageSha,
@@ -5839,6 +6036,142 @@ typedef $$SettingsTableProcessedTableManager =
       SettingRow,
       PrefetchHooks Function()
     >;
+typedef $$FreeUsageTableCreateCompanionBuilder = FreeUsageCompanion Function({
+  Value<int> weekStart,
+  Value<int> used,
+});
+typedef $$FreeUsageTableUpdateCompanionBuilder = FreeUsageCompanion Function({
+  Value<int> weekStart,
+  Value<int> used,
+});
+
+class $$FreeUsageTableFilterComposer
+    extends Composer<_$PaidCheckDatabase, $FreeUsageTable> {
+  $$FreeUsageTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get weekStart => $composableBuilder(
+    column: $table.weekStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get used => $composableBuilder(
+    column: $table.used,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FreeUsageTableOrderingComposer
+    extends Composer<_$PaidCheckDatabase, $FreeUsageTable> {
+  $$FreeUsageTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get weekStart => $composableBuilder(
+    column: $table.weekStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get used => $composableBuilder(
+    column: $table.used,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FreeUsageTableAnnotationComposer
+    extends Composer<_$PaidCheckDatabase, $FreeUsageTable> {
+  $$FreeUsageTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get weekStart =>
+      $composableBuilder(column: $table.weekStart, builder: (column) => column);
+
+  GeneratedColumn<int> get used =>
+      $composableBuilder(column: $table.used, builder: (column) => column);
+}
+
+class $$FreeUsageTableTableManager
+    extends
+        RootTableManager<
+          _$PaidCheckDatabase,
+          $FreeUsageTable,
+          FreeUsageRow,
+          $$FreeUsageTableFilterComposer,
+          $$FreeUsageTableOrderingComposer,
+          $$FreeUsageTableAnnotationComposer,
+          $$FreeUsageTableCreateCompanionBuilder,
+          $$FreeUsageTableUpdateCompanionBuilder,
+          (
+            FreeUsageRow,
+            BaseReferences<_$PaidCheckDatabase, $FreeUsageTable, FreeUsageRow>,
+          ),
+          FreeUsageRow,
+          PrefetchHooks Function()
+        > {
+  $$FreeUsageTableTableManager(_$PaidCheckDatabase db, $FreeUsageTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FreeUsageTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FreeUsageTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FreeUsageTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> weekStart = const Value.absent(),
+            Value<int> used = const Value.absent(),
+          }) => FreeUsageCompanion(weekStart: weekStart, used: used),
+          createCompanionCallback: ({
+            Value<int> weekStart = const Value.absent(),
+            Value<int> used = const Value.absent(),
+          }) => FreeUsageCompanion.insert(weekStart: weekStart, used: used),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FreeUsageTable, FreeUsageRow>(table),
+                  BaseReferences<
+                    _$PaidCheckDatabase,
+                    $FreeUsageTable,
+                    FreeUsageRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FreeUsageTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PaidCheckDatabase,
+      $FreeUsageTable,
+      FreeUsageRow,
+      $$FreeUsageTableFilterComposer,
+      $$FreeUsageTableOrderingComposer,
+      $$FreeUsageTableAnnotationComposer,
+      $$FreeUsageTableCreateCompanionBuilder,
+      $$FreeUsageTableUpdateCompanionBuilder,
+      (
+        FreeUsageRow,
+        BaseReferences<_$PaidCheckDatabase, $FreeUsageTable, FreeUsageRow>,
+      ),
+      FreeUsageRow,
+      PrefetchHooks Function()
+    >;
 
 class $PaidCheckDatabaseManager {
   final _$PaidCheckDatabase _db;
@@ -5853,4 +6186,6 @@ class $PaidCheckDatabaseManager {
       $$ConflictsTableTableManager(_db, _db.conflicts);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
+  $$FreeUsageTableTableManager get freeUsage =>
+      $$FreeUsageTableTableManager(_db, _db.freeUsage);
 }

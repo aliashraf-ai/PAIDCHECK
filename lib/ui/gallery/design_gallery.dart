@@ -207,25 +207,22 @@ class DesignGallery extends StatelessWidget {
         ('Settings & Pro', [
           _Entry(
             'S1 · Settings (Pro)',
-            (c) => SettingsScreen(onUpgrade: () {}, onRestore: () {}),
+            (c) => const SettingsScreen(),
             cfg: const GalleryConfig(pro: true),
           ),
           _Entry(
             'S1 · Settings (Free)',
-            (c) => SettingsScreen(onUpgrade: () {}, onRestore: () {}),
+            (c) => const SettingsScreen(),
           ),
           _Entry('S2 · Matching rules', (_) => const MatchingRulesScreen()),
           _Entry('S3 · Wallet apps', (_) => const WalletAppsScreen()),
           _Entry(
             'S4 · Paywall',
-            (c) => PaywallScreen(limitReached: true, onUpgrade: () {}, onRestore: () {}),
+            (c) => PaywallScreen(limitReached: true, onEnterKey: () {}),
           ),
           _Entry(
-            'S5 · Subscription',
-            (c) => SubscriptionScreen(
-              onUpgrade: () {},
-              onRestore: () {},
-              renewsText: 'Renews 20 Nov 2026 · Rs 1,000 / month',
+            'S5 · License',
+            (c) => const SubscriptionScreen(
               checks: 312,
               problemsCaught: 9,
               reusedStopped: 4,

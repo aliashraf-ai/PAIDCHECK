@@ -147,7 +147,7 @@ void main() {
             orderB: const OrderView(label: 'Order B', detail: 'Scanned 4:20 PM · Cupcakes ×12'),
             onResolve: (_) {},
           ),
-      'Paywall': () => PaywallScreen(limitReached: true, onUpgrade: () {}, onRestore: () {}),
+      'Paywall': () => PaywallScreen(limitReached: true, onEnterKey: () {}),
       'Welcome': () => WelcomeScreen(onNext: () {}),
       'How it works': () => HowItWorksScreen(onBack: () {}, onNext: () {}),
       'Who built this': () => WhoBuiltScreen(onBack: () {}, onNext: () {}),

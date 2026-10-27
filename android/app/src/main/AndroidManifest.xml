@@ -1,17 +1,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- No network access until the license server exists (PRD 12.6, DECISIONS D1).
-         ML Kit's telemetry library (transport-backend-cct) adds both of these,
-         so they are removed here. When licensing lands, replace the INTERNET
-         line with a plain <uses-permission> for it. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- INTERNET is only for the license server (PRD 12.6). ML Kit's usage
+         telemetry also rides on it, so network_security_config.xml trusts no
+         certificate except for the license host: every other HTTPS call from
+         the Java side fails. ACCESS_NETWORK_STATE is added by ML Kit and not
+         needed, so it is removed. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
         android:label="PaidCheck"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"
