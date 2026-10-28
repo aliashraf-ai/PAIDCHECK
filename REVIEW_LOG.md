@@ -171,3 +171,45 @@ Decisions for Ali to confirm (module 6):
 **Module 6: licensing — DONE**
 
 ---
+
+## Listener health, tracking gaps, silent-wallet hint
+
+- **Detect (start and resume)**: `TrackingMonitor` (`lib/state/tracking_providers.dart`) reads the native status each time AppShell refreshes. Kotlin now reports `connected` (service bound) as well as `enabled` (access on). Access on but not bound → `requestRebind` (new bridge method, `PaidCheckListenerService.requestRebind`), wait 2 s, read again. The service already requested a rebind itself on disconnect.
+- **Home**: the red "PaidCheck isn't listening" card shows when access is off OR the service could not be restarted (different wording, button "Turn access back on" / "Open notification settings", both open the system settings). No alarm while the first check is running.
+- **Gaps in the DB**: new `tracking_gaps(id, start_at, end_at)` (schema v4 migration, `createTable`). Gap starts at the reported disconnect; if the listener died silently, at the last proof of life (connect, payment seen, or the app seeing it healthy); with no evidence, at "PaidCheck set up". Closes at the reconnect time. A down-and-back-up the app did not witness is recorded afterwards from the native timestamps (only the latest such stretch is known). Kept 180 days, cleared by Delete all data.
+- **Matcher**: `match(..., gaps:)`. Only at step D: a receipt whose time ± match window touches a gap → Predates Ledger with new reason `TRACKING_GAP` (verify manually). A recorded payment still wins (steps A to C run first). Verdict screen uses its own title/subtitle for this reason ("Can't be checked here").
+- **Silent wallet hint**: Home note when an enabled wallet that has posted before has no payment for 3+ days ("No payments from JazzCash for 3 days or more…"). A wallet that never posted is not reported.
+- **Tests (4)**: `test/tracking/tracking_test.dart` (gap planner + monitor with rebind; matcher gap cases incl. window edges; v3→v4 migration + repository + retention + delete-all; silent wallets). `database_test.dart` schema version 3 → 4. `core/tracking.dart` added to the domain purity list.
+- Verification: `flutter analyze` clean, `flutter test` 274 passed, Kotlin unit tests and release compile OK. Not run on a device: rebind and the `connected` flag need a real phone (revoke access, force-stop, battery kill).
+
+Decisions for Ali to confirm:
+1. A gap makes a receipt "Predates Ledger" if it overlaps the match window around the receipt time (safer than only the exact time). A receipt without a time is judged on the last match window up to now.
+2. An over-long gap (listener dead for days) sends every receipt from those days to "verify manually", by design.
+3. Gaps are only written when the app is opened or resumed; the exact start of a silent kill is the last proof of life, so the gap can be longer than the real outage, never shorter.
+4. The matcher change is limited to the new `gaps` parameter at step D; the check flow (module 7) must load `TrackingGapRepository.all()` and pass it in.
+
+
+## Module 7: check flow end to end
+
+Share/gallery → `PlanGate.canStartCheck()` → OCR → review form (only when needed) → matcher (with tracking gaps) → verdict → action. Uses the existing repositories, matcher, reader and gate; the only new abstraction is `TransactionRunner` (PRD §9.4: each action is one DB transaction).
+
+- **Intake (Kotlin)**: `ShareActivity` (own task, `excludeFromRecents`, `singleTask`, route `/share-check`, `image/*` for SEND and SEND_MULTIPLE) and `HostChannels` (`com.paidcheck/share`: `getSharedImage`, `pickImage`, `finish`; `com.paidcheck/window`: `setSecure`). Bytes are read the moment they are shared, handed over once, never written. Gallery uses the system picker (ACTION_GET_CONTENT): no storage permission. Not an image / unreadable / too large (20 MB) come back as error codes.
+- **Dart behind interfaces**: `lib/bridge/host_port.dart` (`ImageSource`, `ScreenSecurity`, `ShareHost`).
+- **`lib/check/check_flow.dart`**: `begin` (gate, then OCR), `submit` (match, store, count, freeze on conflict), `recheck` (drain inbox, re-run on saved fields, free), `outcome`. `check_evaluator.dart` is the one place `match()` is called (ledger, used receipts, prior checks, gaps, settings).
+- **Counting (PRD §8.4, §13)**: every new check on the free plan is stored `counted = true` and records one free use; Pro stores `counted = false`; Check again never counts; editing after a verdict is a new check with `parent_check_id` and goes through the gate again.
+- **Actions (`lib/actions/`)**: Claim & Lock (and Owner: pick the payment), Mark Fulfilled (hold-dispatch needs `ownerConfirmed`), Log TID (refused without a TID), Reject, Unlink, Resolve Conflict. Each runs in one transaction and re-runs the matcher first; if the verdict changed it stores the new verdict, changes nothing else, and reports `ActionAborted`. Verdict 5 freezes both checks and creates the `conflicts` row.
+- **Screens**: `CheckFlowScreen` (reading → review → verdict → order confirmed), `ShareCheckRoot`, `verdict_data_builder.dart`. Verdict screen: `SecureScope` (FLAG_SECURE on show, cleared on exit, reference-counted), no share/export, "Edit details" link ("Editing starts a new check (N left this week)" on free). Payments also `SecureScope`; rows render only for Pro (locked card otherwise). History detail can Unlink a claimed order (Owner PIN).
+- **Tests (8)**: `test/check/check_flow_test.dart` (6: gate/counting/limit; all verdicts through the real flow incl. review form and tracking gap; actions; abort and rollback; Check again and edit; conflict freeze and resolve) and `test/check/check_ui_test.dart` (2: verdict screens + FLAG_SECURE + no share; Payments Pro gating). Extra assertions added to the existing Kotlin manifest test for ShareActivity and no storage permission. `database`-backed tests use the real repositories on in-memory drift.
+- Verification: `flutter analyze` clean; `flutter test` 282 passed; Kotlin unit tests, release compile and release manifest merge OK. NOT run on a device: share from WhatsApp, the picker, FLAG_SECURE and ML Kit have only been compiled, not exercised.
+
+Deferred / for Ali to confirm:
+1. **Sharing Shortcut** ("Check with PaidCheck" at the top of the share sheet, `ShortcutManagerCompat`) and the one-time "Pin it" tip are not built.
+2. **Re-evaluating open checks after new payments arrive** and the "A waiting check now has a result" banner (PRD §7.4) are not built; Check again does it on demand.
+3. A third order on an already-conflicted payment is frozen without its own `conflicts` row (the repository allows one open conflict per payment).
+4. `check_flow_screen.dart` is 326 lines and `verdict_screen.dart` 420 (already over before): splitting belongs to the UI-screens module.
+5. Two Flutter engines can run at once (main app + share task); both open `paidcheck.db` (WAL), as the PRD architecture implies.
+6. Free-limit message uses the paywall screen ("You've used this week's 5 free checks") rather than a separate message screen.
+
+**Module 7: state management / check flow — DONE**
+
+---

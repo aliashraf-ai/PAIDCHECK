@@ -38,6 +38,10 @@ class DriftLifecycleRepository implements LifecycleRepository {
         await (_db.delete(_db.usedReceipts)
               ..where((t) => t.usedAt.isSmallerThanValue(receiptCutoff)))
             .go();
+        // A gap that ended before the oldest kept check can no longer matter.
+        await (_db.delete(_db.trackingGaps)
+              ..where((t) => t.endAt.isSmallerThanValue(ledgerCutoff)))
+            .go();
 
         final oldChecks = _db.selectOnly(_db.screenshotChecks)
           ..addColumns([_db.screenshotChecks.id])
@@ -108,6 +112,7 @@ class DriftLifecycleRepository implements LifecycleRepository {
         await _db.delete(_db.usedReceipts).go();
         await _db.delete(_db.screenshotChecks).go();
         await _db.delete(_db.ledgerPayments).go();
+        await _db.delete(_db.trackingGaps).go();
         await (_db.delete(_db.settings)
               ..where((t) => t.key.equals('install_id').not()))
             .go();

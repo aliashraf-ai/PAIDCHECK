@@ -5,8 +5,10 @@
 library;
 
 export 'data_providers.dart' show clockProvider, inboxIngestorProvider;
+export 'check_providers.dart';
 export 'ledger_providers.dart';
 export 'plan_providers.dart';
 export 'platform_providers.dart';
 export 'privacy_actions.dart';
 export 'settings_providers.dart';
+export 'tracking_providers.dart' show ListenerHealth, listenerHealthProvider, silentWalletsProvider;

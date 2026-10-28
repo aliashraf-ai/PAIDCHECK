@@ -3213,6 +3213,257 @@ class FreeUsageCompanion extends UpdateCompanion<FreeUsageRow> {
   }
 }
 
+class $TrackingGapsTable extends TrackingGaps
+    with TableInfo<$TrackingGapsTable, TrackingGapRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrackingGapsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _startAtMeta = const VerificationMeta(
+    'startAt',
+  );
+  @override
+  late final GeneratedColumn<int> startAt = GeneratedColumn<int>(
+    'start_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endAtMeta = const VerificationMeta('endAt');
+  @override
+  late final GeneratedColumn<int> endAt = GeneratedColumn<int>(
+    'end_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, startAt, endAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tracking_gaps';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TrackingGapRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('start_at')) {
+      context.handle(
+        _startAtMeta,
+        startAt.isAcceptableOrUnknown(data['start_at']!, _startAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startAtMeta);
+    }
+    if (data.containsKey('end_at')) {
+      context.handle(
+        _endAtMeta,
+        endAt.isAcceptableOrUnknown(data['end_at']!, _endAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TrackingGapRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TrackingGapRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      startAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_at'],
+      )!,
+      endAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}end_at'],
+      ),
+    );
+  }
+
+  @override
+  $TrackingGapsTable createAlias(String alias) {
+    return $TrackingGapsTable(attachedDatabase, alias);
+  }
+}
+
+class TrackingGapRow extends DataClass implements Insertable<TrackingGapRow> {
+  final int id;
+  final int startAt;
+
+  /// Null while the gap is still open.
+  final int? endAt;
+  const TrackingGapRow({required this.id, required this.startAt, this.endAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['start_at'] = Variable<int>(startAt);
+    if (!nullToAbsent || endAt != null) {
+      map['end_at'] = Variable<int>(endAt);
+    }
+    return map;
+  }
+
+  TrackingGapsCompanion toCompanion(bool nullToAbsent) {
+    return TrackingGapsCompanion(
+      id: Value(id),
+      startAt: Value(startAt),
+      endAt: endAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endAt),
+    );
+  }
+
+  factory TrackingGapRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TrackingGapRow(
+      id: serializer.fromJson<int>(json['id']),
+      startAt: serializer.fromJson<int>(json['startAt']),
+      endAt: serializer.fromJson<int?>(json['endAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'startAt': serializer.toJson<int>(startAt),
+      'endAt': serializer.toJson<int?>(endAt),
+    };
+  }
+
+  TrackingGapRow copyWith({
+    int? id,
+    int? startAt,
+    Value<int?> endAt = const Value.absent(),
+  }) => TrackingGapRow(
+    id: id ?? this.id,
+    startAt: startAt ?? this.startAt,
+    endAt: endAt.present ? endAt.value : this.endAt,
+  );
+  TrackingGapRow copyWithCompanion(TrackingGapsCompanion data) {
+    return TrackingGapRow(
+      id: data.id.present ? data.id.value : this.id,
+      startAt: data.startAt.present ? data.startAt.value : this.startAt,
+      endAt: data.endAt.present ? data.endAt.value : this.endAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackingGapRow(')
+          ..write('id: $id, ')
+          ..write('startAt: $startAt, ')
+          ..write('endAt: $endAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, startAt, endAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TrackingGapRow &&
+          other.id == this.id &&
+          other.startAt == this.startAt &&
+          other.endAt == this.endAt);
+}
+
+class TrackingGapsCompanion extends UpdateCompanion<TrackingGapRow> {
+  final Value<int> id;
+  final Value<int> startAt;
+  final Value<int?> endAt;
+  const TrackingGapsCompanion({
+    this.id = const Value.absent(),
+    this.startAt = const Value.absent(),
+    this.endAt = const Value.absent(),
+  });
+  TrackingGapsCompanion.insert({
+    this.id = const Value.absent(),
+    required int startAt,
+    this.endAt = const Value.absent(),
+  }) : startAt = Value(startAt);
+  static Insertable<TrackingGapRow> custom({
+    Expression<int>? id,
+    Expression<int>? startAt,
+    Expression<int>? endAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (startAt != null) 'start_at': startAt,
+      if (endAt != null) 'end_at': endAt,
+    });
+  }
+
+  TrackingGapsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? startAt,
+    Value<int?>? endAt,
+  }) {
+    return TrackingGapsCompanion(
+      id: id ?? this.id,
+      startAt: startAt ?? this.startAt,
+      endAt: endAt ?? this.endAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (startAt.present) {
+      map['start_at'] = Variable<int>(startAt.value);
+    }
+    if (endAt.present) {
+      map['end_at'] = Variable<int>(endAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackingGapsCompanion(')
+          ..write('id: $id, ')
+          ..write('startAt: $startAt, ')
+          ..write('endAt: $endAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$PaidCheckDatabase extends GeneratedDatabase {
   _$PaidCheckDatabase(QueryExecutor e) : super(e);
   $PaidCheckDatabaseManager get managers => $PaidCheckDatabaseManager(this);
@@ -3224,6 +3475,7 @@ abstract class _$PaidCheckDatabase extends GeneratedDatabase {
   late final $ConflictsTable conflicts = $ConflictsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   late final $FreeUsageTable freeUsage = $FreeUsageTable(this);
+  late final $TrackingGapsTable trackingGaps = $TrackingGapsTable(this);
   late final Index idxLedgerReceivedAt = Index(
     'idx_ledger_received_at',
     'CREATE INDEX idx_ledger_received_at ON ledger_payments (received_at)',
@@ -3255,6 +3507,7 @@ abstract class _$PaidCheckDatabase extends GeneratedDatabase {
     conflicts,
     settings,
     freeUsage,
+    trackingGaps,
     idxLedgerReceivedAt,
     idxLedgerTid,
     idxChecksImageSha,
@@ -6172,6 +6425,172 @@ typedef $$FreeUsageTableProcessedTableManager =
       FreeUsageRow,
       PrefetchHooks Function()
     >;
+typedef $$TrackingGapsTableCreateCompanionBuilder =
+    TrackingGapsCompanion Function({
+      Value<int> id,
+      required int startAt,
+      Value<int?> endAt,
+    });
+typedef $$TrackingGapsTableUpdateCompanionBuilder =
+    TrackingGapsCompanion Function({
+      Value<int> id,
+      Value<int> startAt,
+      Value<int?> endAt,
+    });
+
+class $$TrackingGapsTableFilterComposer
+    extends Composer<_$PaidCheckDatabase, $TrackingGapsTable> {
+  $$TrackingGapsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startAt => $composableBuilder(
+    column: $table.startAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endAt => $composableBuilder(
+    column: $table.endAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TrackingGapsTableOrderingComposer
+    extends Composer<_$PaidCheckDatabase, $TrackingGapsTable> {
+  $$TrackingGapsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startAt => $composableBuilder(
+    column: $table.startAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endAt => $composableBuilder(
+    column: $table.endAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TrackingGapsTableAnnotationComposer
+    extends Composer<_$PaidCheckDatabase, $TrackingGapsTable> {
+  $$TrackingGapsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get startAt =>
+      $composableBuilder(column: $table.startAt, builder: (column) => column);
+
+  GeneratedColumn<int> get endAt =>
+      $composableBuilder(column: $table.endAt, builder: (column) => column);
+}
+
+class $$TrackingGapsTableTableManager
+    extends
+        RootTableManager<
+          _$PaidCheckDatabase,
+          $TrackingGapsTable,
+          TrackingGapRow,
+          $$TrackingGapsTableFilterComposer,
+          $$TrackingGapsTableOrderingComposer,
+          $$TrackingGapsTableAnnotationComposer,
+          $$TrackingGapsTableCreateCompanionBuilder,
+          $$TrackingGapsTableUpdateCompanionBuilder,
+          (
+            TrackingGapRow,
+            BaseReferences<
+              _$PaidCheckDatabase,
+              $TrackingGapsTable,
+              TrackingGapRow
+            >,
+          ),
+          TrackingGapRow,
+          PrefetchHooks Function()
+        > {
+  $$TrackingGapsTableTableManager(
+    _$PaidCheckDatabase db,
+    $TrackingGapsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TrackingGapsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TrackingGapsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TrackingGapsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> startAt = const Value.absent(),
+            Value<int?> endAt = const Value.absent(),
+          }) => TrackingGapsCompanion(id: id, startAt: startAt, endAt: endAt),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int startAt,
+                Value<int?> endAt = const Value.absent(),
+              }) => TrackingGapsCompanion.insert(
+                id: id,
+                startAt: startAt,
+                endAt: endAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TrackingGapsTable, TrackingGapRow>(table),
+                  BaseReferences<
+                    _$PaidCheckDatabase,
+                    $TrackingGapsTable,
+                    TrackingGapRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TrackingGapsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PaidCheckDatabase,
+      $TrackingGapsTable,
+      TrackingGapRow,
+      $$TrackingGapsTableFilterComposer,
+      $$TrackingGapsTableOrderingComposer,
+      $$TrackingGapsTableAnnotationComposer,
+      $$TrackingGapsTableCreateCompanionBuilder,
+      $$TrackingGapsTableUpdateCompanionBuilder,
+      (
+        TrackingGapRow,
+        BaseReferences<_$PaidCheckDatabase, $TrackingGapsTable, TrackingGapRow>,
+      ),
+      TrackingGapRow,
+      PrefetchHooks Function()
+    >;
 
 class $PaidCheckDatabaseManager {
   final _$PaidCheckDatabase _db;
@@ -6188,4 +6607,6 @@ class $PaidCheckDatabaseManager {
       $$SettingsTableTableManager(_db, _db.settings);
   $$FreeUsageTableTableManager get freeUsage =>
       $$FreeUsageTableTableManager(_db, _db.freeUsage);
+  $$TrackingGapsTableTableManager get trackingGaps =>
+      $$TrackingGapsTableTableManager(_db, _db.trackingGaps);
 }

@@ -1,0 +1,117 @@
+﻿import '../../check/check_flow.dart';
+import '../../core/models/models.dart';
+import '../kit/kit.dart';
+import '../view_models.dart';
+
+/// Turns a stored check and its records into what the verdict screen shows
+/// (PRD §9.1). Only amount, sender, time, wallet and TID are ever shown.
+VerdictScreenData buildVerdictData(CheckOutcome o, AppSettings settings) {
+  final c = o.check;
+  final p = o.payment;
+  final tid = c.receiptTid;
+  final name = displayName(c.receiptPayerName);
+  final amount = p?.amountPaisa ?? c.receiptAmountPaisa ?? 0;
+  final wallet = p == null ? null : networkLabel(p.network.id);
+
+  VerdictScreenData data({
+    String eyebrow = '',
+    bool showAmount = false,
+    List<List<Row2>> sections = const [],
+    List<CandidateView> candidates = const [],
+    List<OrderView> orders = const [],
+    bool mismatch = false,
+  }) =>
+      VerdictScreenData(
+        state: c.verdict,
+        checkId: c.id,
+        checkedAt: c.createdAt,
+        amountPaisa: amount,
+        holdDispatch: c.holdDispatch,
+        mismatch: mismatch,
+        gap: c.verdictReason == VerdictReason.trackingGap,
+        edited: c.fieldsEdited,
+        ceilingPaisa: settings.ceilingPaisa,
+        eyebrow: eyebrow,
+        showAmount: showAmount,
+        sections: sections,
+        candidates: candidates,
+        orders: orders,
+        screenshotAmountPaisa: mismatch ? c.receiptAmountPaisa : null,
+        actualAmountPaisa: mismatch ? p?.amountPaisa : null,
+        transactionId: mismatch ? tid : null,
+      );
+
+  switch (c.verdict) {
+    case VerdictCode.verifiedMatch:
+      return data(eyebrow: 'Payment found', showAmount: true, sections: [
+        [
+          ('From', displayName(p?.senderName ?? c.receiptPayerName)),
+          if (p != null) ('Received', formatDayClock(p.receivedAt)),
+          if (wallet != null) ('Wallet', wallet),
+          if (tid != null) ('Transaction ID', tid),
+        ],
+      ]);
+    case VerdictCode.likelyMatch:
+      return data(eyebrow: 'Transfer found', showAmount: true, sections: [
+        [
+          ('From', displayName(p?.senderName ?? c.receiptPayerName)),
+          if (p != null) ('Received', formatDayClock(p.receivedAt)),
+          if (wallet != null) ('Via', wallet),
+          ('Matched on', 'Amount + exact name'),
+        ],
+      ]);
+    case VerdictCode.multipleCandidates:
+      return data(candidates: [
+        for (final x in o.candidates)
+          CandidateView(
+            name: displayName(x.senderName),
+            amountPaisa: x.amountPaisa,
+            detail: '${formatDayClock(x.receivedAt)} · ${networkLabel(x.network.id)}',
+          ),
+      ]);
+    case VerdictCode.receiptAlreadyFulfilled:
+      final use = o.originalUse;
+      final note = o.originalCheck?.orderNote;
+      return data(eyebrow: 'Original use', sections: [
+        [
+          if (use != null) ('Confirmed', formatDayClock(use.usedAt)),
+          if (note != null) ('Order note', note),
+        ],
+        [
+          if (c.receiptAmountPaisa != null) ('Amount', formatRs(c.receiptAmountPaisa!)),
+          if (tid != null) ('Transaction ID', tid),
+        ],
+      ]);
+    case VerdictCode.conflictAlreadyClaimed:
+      final a = o.otherClaimant;
+      String detail(ScreenshotCheck x, String when) =>
+          '$when · ${formatRs(x.receiptAmountPaisa ?? amount)} · ${displayName(x.receiptPayerName)}';
+      return data(orders: [
+        if (a != null) OrderView(label: 'Order A', detail: detail(a, 'Claimed ${formatDayClock(a.createdAt)}')),
+        OrderView(label: 'Order B · this check', detail: detail(c, 'Scanned just now'), thisCheck: true),
+      ]);
+    case VerdictCode.predatesLedger:
+      return data(eyebrow: 'Screenshot details', sections: [
+        [
+          if (c.receiptTime != null) ('Date on screenshot', formatDayClock(c.receiptTime!)),
+          if (settings.ledgerStartAt > 0) ('PaidCheck set up', formatDayClock(settings.ledgerStartAt)),
+        ],
+        [
+          if (c.receiptAmountPaisa != null) ('Amount', formatRs(c.receiptAmountPaisa!)),
+          if (tid != null) ('Transaction ID', tid),
+        ],
+      ]);
+    case VerdictCode.noPaymentFound:
+      return data(
+        mismatch: c.verdictReason == VerdictReason.tidAmountMismatch,
+        eyebrow: 'From the screenshot',
+        sections: [
+          [
+            if (c.receiptAmountPaisa != null) ('Amount', formatRs(c.receiptAmountPaisa!)),
+            if (c.receiptPayerName != null) ('Sender', name),
+            if (c.receiptTime != null) ('Time on screenshot', formatDayClock(c.receiptTime!)),
+          ],
+        ],
+      );
+  }
+}

@@ -120,7 +120,11 @@ enum VerdictReason {
   tidUsed('TID_USED'),
   imageReused('IMAGE_REUSED'),
   paymentFulfilled('PAYMENT_FULFILLED'),
-  tidAmountMismatch('TID_AMOUNT_MISMATCH');
+  tidAmountMismatch('TID_AMOUNT_MISMATCH'),
+
+  /// Predates Ledger because the receipt time falls in a period when
+  /// PaidCheck may not have been listening.
+  trackingGap('TRACKING_GAP');
 
   final String code;
 

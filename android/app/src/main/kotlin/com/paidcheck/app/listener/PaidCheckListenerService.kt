@@ -15,12 +15,30 @@ import android.service.notification.StatusBarNotification
  */
 class PaidCheckListenerService : NotificationListenerService() {
 
+    companion object {
+        /** True while the system has this service bound (this process only). */
+        @Volatile
+        var connected = false
+            private set
+
+        /** Asks the system to bind the service again. False if it refused. */
+        fun requestRebind(context: Context): Boolean = try {
+            NotificationListenerService.requestRebind(
+                ComponentName(context, PaidCheckListenerService::class.java),
+            )
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn != null) handle(sbn)
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        connected = true
         stamp("last_connected_at")
         // Payments posted while the app was killed (PRD 7.1). Ingestion
         // de-duplicates, so replaying what is still in the shade is safe.
@@ -33,8 +51,9 @@ class PaidCheckListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        connected = false
         stamp("last_disconnected_at")
-        requestRebind(ComponentName(this, PaidCheckListenerService::class.java))
+        requestRebind(applicationContext)
     }
 
     private fun handle(sbn: StatusBarNotification) {

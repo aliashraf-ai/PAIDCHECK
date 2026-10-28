@@ -25,6 +25,7 @@ part 'database.g.dart';
   Conflicts,
   Settings,
   FreeUsage,
+  TrackingGaps,
 ])
 class PaidCheckDatabase extends _$PaidCheckDatabase {
   PaidCheckDatabase() : super(_openConnection());
@@ -36,8 +37,9 @@ class PaidCheckDatabase extends _$PaidCheckDatabase {
   /// `hold_dispatch` (PRD §6.2), lookup indices, and removal of the local
   /// plan flags that licensing (§13) must not keep in plain settings.
   /// v3: `free_usage` (free checks used per week).
+  /// v4: `tracking_gaps` (periods when notification tracking was down).
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   static const _defaultSettings = {
     'ceiling_paisa': '500000', // Rs 5,000
@@ -79,6 +81,9 @@ class PaidCheckDatabase extends _$PaidCheckDatabase {
           }
           if (from < 3) {
             await m.createTable(freeUsage);
+          }
+          if (from < 4) {
+            await m.createTable(trackingGaps);
           }
         },
         beforeOpen: (details) async {

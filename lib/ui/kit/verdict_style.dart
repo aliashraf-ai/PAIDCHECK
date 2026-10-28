@@ -27,12 +27,14 @@ class VerdictStyle {
       'Based on payment notifications on this phone. If in doubt, confirm in your bank app.';
 
   /// [amount] fills the `{amount}` slot in verdict 3's subtitle, and
-  /// [mismatch] / [holdDispatch] pick the variants of verdicts 7 and 2.
+  /// [mismatch] / [holdDispatch] pick the variants of verdicts 7 and 2;
+  /// [gap] is verdict 6 caused by a tracking gap rather than the setup date.
   static VerdictStyle of(
     VerdictCode state, {
     String amount = 'Rs 0',
     bool mismatch = false,
     bool holdDispatch = false,
+    bool gap = false,
   }) {
     switch (state) {
       case VerdictCode.verifiedMatch:
@@ -82,6 +84,16 @@ class VerdictStyle {
               'This payment is already linked to another order. Both are on hold until the owner decides.',
         );
       case VerdictCode.predatesLedger:
+        if (gap) {
+          return const VerdictStyle(
+            color: AppColors.predates,
+            tint: AppColors.predatesTint,
+            icon: LucideIcons.history,
+            title: "Can't be checked here",
+            subtitle:
+                "PaidCheck wasn't listening when this was sent, so it may have missed the payment. Look in your bank app.",
+          );
+        }
         return const VerdictStyle(
           color: AppColors.predates,
           tint: AppColors.predatesTint,

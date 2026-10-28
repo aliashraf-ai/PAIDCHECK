@@ -41,12 +41,23 @@ class PaidCheckBridge {
   }
 
   /// Check if the notification listener service is enabled.
-  /// Returns a map with 'enabled', 'last_connected_at', 'last_disconnected_at'.
+  /// Returns a map with 'enabled' (access on), 'connected' (service bound),
+  /// 'last_connected_at', 'last_disconnected_at', 'last_payment_seen_at'.
   static Future<Map<String, dynamic>> listenerStatus() async {
     final result =
         await _methodChannel.invokeMethod<Map<dynamic, dynamic>>('listenerStatus');
     if (result == null) return {'enabled': false};
     return Map<String, dynamic>.from(result);
+  }
+
+  /// Ask Android to bind the listener again (only works while access is on).
+  /// True if the request was made.
+  static Future<bool> requestRebind() async {
+    try {
+      return await _methodChannel.invokeMethod<bool>('requestRebind') ?? false;
+    } on MissingPluginException {
+      return false;
+    }
   }
 
   /// Mirror the consent flag to native storage (PRD 5.1, 7.1). Until the

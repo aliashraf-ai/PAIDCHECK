@@ -56,10 +56,19 @@ object PaidCheckChannel {
                         result.success(
                             mapOf(
                                 "enabled" to isEnabled,
+                                "connected" to PaidCheckListenerService.connected,
                                 "last_connected_at" to prefs.getLong("last_connected_at", 0L),
                                 "last_disconnected_at" to prefs.getLong("last_disconnected_at", 0L),
                                 "last_payment_seen_at" to prefs.getLong("last_payment_seen_at", 0L)
                             )
+                        )
+                    }
+
+                    "requestRebind" -> {
+                        // Only meaningful while access is on; the system ignores it otherwise.
+                        result.success(
+                            isListenerEnabled(appContext) &&
+                                PaidCheckListenerService.requestRebind(appContext),
                         )
                     }
 

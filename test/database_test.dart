@@ -26,7 +26,7 @@ void main() {
 
   group('Drift Schema & Migrations (§6, §16 M1)', () {
     test('schema version is 2 (v2 adds parent_check_id, counted, hold_dispatch)', () {
-      expect(db.schemaVersion, 3);
+      expect(db.schemaVersion, 4);
     });
 
     test('default settings are seeded on create (§11)', () async {

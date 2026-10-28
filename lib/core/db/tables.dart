@@ -109,3 +109,13 @@ class FreeUsage extends Table {
   @override
   Set<Column> get primaryKey => {weekStart};
 }
+
+/// Periods when notification tracking was down (or may have been).
+@DataClassName('TrackingGapRow')
+class TrackingGaps extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get startAt => integer()();
+
+  /// Null while the gap is still open.
+  IntColumn get endAt => integer().nullable()();
+}

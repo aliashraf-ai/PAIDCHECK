@@ -17,6 +17,11 @@ import '../core/names.dart';
 /// exists. It lets a re-run recognise "claimed by this very check" and not
 /// count the check's own image hash or used receipt against itself. It is
 /// what makes "claimed by a *different* check" (§9.3 step B.4) decidable.
+///
+/// [gaps] are periods when notification tracking was down. A receipt whose
+/// time (± the match window) touches one cannot be "No payment found": the
+/// payment may have been missed, so it becomes Predates Ledger, verify
+/// manually (only after steps A to C found nothing).
 Verdict match({
   required ReceiptFields receipt,
   required String imageSha256,
@@ -26,6 +31,7 @@ Verdict match({
   required int ledgerStartAt,
   required int now,
   required MatcherSettings settings,
+  List<TrackingGap> gaps = const [],
   int? selfCheckId,
 }) {
   // Deterministic order whatever order the caller passed.
@@ -34,7 +40,7 @@ Verdict match({
   return _reuse(receipt, imageSha256, usedReceipts, priorChecks, selfCheckId) ??
       _byTransactionId(receipt, payments, selfCheckId) ??
       _composite(receipt, payments, now, settings, selfCheckId) ??
-      _noMatch(receipt, ledgerStartAt, now, settings);
+      _noMatch(receipt, ledgerStartAt, now, settings, gaps);
 }
 
 // ───────── Step A: reuse ─────────
@@ -186,10 +192,18 @@ Verdict _noMatch(
   int ledgerStartAt,
   int now,
   MatcherSettings settings,
+  List<TrackingGap> gaps,
 ) {
   final t = receipt.receiptTime;
   if (t != null && (t < ledgerStartAt || t < now - settings.lookbackMs)) {
     return const Verdict(code: VerdictCode.predatesLedger);
+  }
+  // Same span the composite rule searched (§9.3 C.6); without a receipt time,
+  // the last `window` up to now.
+  final from = (t ?? now) - settings.windowMs;
+  final to = t == null ? now : t + settings.windowMs;
+  if (gaps.any((g) => g.overlaps(from, to))) {
+    return const Verdict(code: VerdictCode.predatesLedger, reason: VerdictReason.trackingGap);
   }
   return const Verdict(code: VerdictCode.noPaymentFound);
 }

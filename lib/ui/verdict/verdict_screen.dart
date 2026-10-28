@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../bridge/host_port.dart';
 import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
@@ -9,11 +10,27 @@ import '../view_models.dart';
 /// One screen for all seven verdicts (+ variants). Copy comes from
 /// [VerdictStyle] and PRD §9.1; this widget only lays it out and reports
 /// which button was pressed.
+///
+/// The window is `FLAG_SECURE` while this screen is up, and there is no share
+/// or export action anywhere on it (PRD §10.2 item 5).
 class VerdictScreen extends StatelessWidget {
   final VerdictScreenData data;
   final ValueChanged<VerdictAction> onAction;
 
-  const VerdictScreen({super.key, required this.data, required this.onAction});
+  /// "Edit details" link under the actions' body; null hides it.
+  final VoidCallback? onEditDetails;
+  final String editLabel;
+
+  final ScreenSecurity security;
+
+  const VerdictScreen({
+    super.key,
+    required this.data,
+    required this.onAction,
+    this.onEditDetails,
+    this.editLabel = 'Edit details',
+    this.security = const ChannelHost(),
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -22,9 +39,12 @@ class VerdictScreen extends StatelessWidget {
       amount: formatRs(data.amountPaisa),
       mismatch: data.mismatch,
       holdDispatch: data.holdDispatch,
+      gap: data.gap,
     );
 
-    return PopScope(
+    return SecureScope(
+      security: security,
+      child: PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) onAction(VerdictAction.notNow);
@@ -54,7 +74,18 @@ class VerdictScreen extends StatelessWidget {
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _body(style),
+                    children: [
+                      ..._body(style),
+                      if (onEditDetails != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: onEditDetails,
+                            icon: const Icon(LucideIcons.pencil, size: 16),
+                            label: Text(editLabel),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -66,6 +97,7 @@ class VerdictScreen extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 

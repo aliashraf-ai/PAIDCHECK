@@ -43,7 +43,9 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
 
     final shown = payments.where(_matches).toList();
 
-    return Scaffold(
+    // FLAG_SECURE while payments are on screen (PRD 10.2 item 9). Rows are
+    // rendered only for Pro: the free plan sees the total and a locked card.
+    return SecureScope(child: Scaffold(
       backgroundColor: AppColors.canvas,
       body: SafeArea(
         bottom: false,
@@ -113,7 +115,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

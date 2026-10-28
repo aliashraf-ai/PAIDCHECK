@@ -9,6 +9,8 @@ import '../core/db/check_repository.dart';
 import '../core/db/database.dart';
 import '../core/db/free_usage_repository.dart';
 import '../core/db/lifecycle_repository.dart';
+import '../core/db/tracking_gap_repository.dart';
+import '../core/db/transaction_runner.dart';
 import '../core/db/receipt_repositories.dart';
 import '../core/db/settings_repository.dart';
 import '../core/models/models.dart';
@@ -40,6 +42,12 @@ final conflictRepositoryProvider = Provider<ConflictRepository>(
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
     (ref) => DriftSettingsRepository(ref.watch(databaseProvider)));
+
+final transactionRunnerProvider = Provider<TransactionRunner>(
+    (ref) => DriftTransactionRunner(ref.watch(databaseProvider)));
+
+final trackingGapRepositoryProvider = Provider<TrackingGapRepository>(
+    (ref) => DriftTrackingGapRepository(ref.watch(databaseProvider)));
 
 final freeUsageRepositoryProvider = Provider<FreeUsageRepository>(
     (ref) => DriftFreeUsageRepository(ref.watch(databaseProvider)));

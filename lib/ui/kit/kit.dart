@@ -19,3 +19,4 @@ export 'status_chip.dart';
 export 'tokens.dart';
 export 'verdict_hero.dart';
 export 'verdict_style.dart';
+export 'secure_scope.dart';

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'state/providers.dart';
 import 'core/rules_validator.dart';
+import 'ui/check/share_check_root.dart';
 import 'ui/kit/tokens.dart';
 import 'ui/onboarding/onboarding_flow.dart';
 import 'ui/onboarding/onboarding_screens.dart' show SplashScreen;
@@ -31,7 +32,10 @@ class PaidCheckApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'PaidCheck',
       theme: buildAppTheme(),
-      home: const _AppRoot(),
+      // The share task starts on its own route and never shows Home (PRD 8.1).
+      home: WidgetsBinding.instance.platformDispatcher.defaultRouteName == '/share-check'
+          ? const ShareCheckRoot()
+          : const _AppRoot(),
     );
   }
 }

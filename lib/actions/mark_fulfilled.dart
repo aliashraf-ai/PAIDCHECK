@@ -1,13 +1,45 @@
-/// Mark Fulfilled action (§9.4).
-///
-/// From VERIFIED_MATCH (1) or claimed check:
-/// payment → fulfilled, check → fulfilled, receipt TID → used_receipts.
-/// Implementation deferred to M5.
+﻿/// Mark Fulfilled / Confirm order (PRD §9.4).
 library;
 
-/// Mark a payment as fulfilled and the check as complete.
+import '../core/models/models.dart';
+import 'action_context.dart';
+import 'action_result.dart';
+
 class MarkFulfilledAction {
-  // TODO: Implement in M5. Must run in a single DB transaction
-  // and re-run the matcher first; if verdict changed, abort (§9.4).
-  // If hold_dispatch applies, require owner confirmation + PIN.
+  final ActionContext _c;
+
+  const MarkFulfilledAction(this._c);
+
+  /// From verdict 1, or from a claimed check. Payment -> fulfilled, check ->
+  /// fulfilled, TID -> `used_receipts`. A hold-dispatch order also needs
+  /// [ownerConfirmed] (the owner saw it in the bank app and entered the PIN).
+  Future<ActionResult> run(int checkId, {bool ownerConfirmed = false}) => _c.tx.run(() async {
+        final check = await _c.load(checkId);
+        final claimed = check.status == CheckStatus.claimed;
+        final fresh = check.status == CheckStatus.open && check.verdict == VerdictCode.verifiedMatch;
+        if (!claimed && !fresh) return const ActionRefused(RefusalReason.notAllowed);
+        if (check.holdDispatch && !ownerConfirmed) {
+          return const ActionRefused(RefusalReason.needsOwnerConfirmation);
+        }
+
+        final v = await _c.rerun(check);
+        final still = v.matchedPaymentId != null &&
+            v.matchedPaymentId == check.matchedPaymentId &&
+            (v.code == VerdictCode.verifiedMatch || (claimed && v.code == VerdictCode.likelyMatch));
+        if (!still) return _c.abort(check, v);
+
+        final now = _c.clock.nowMillis();
+        await _c.ledger.fulfill(v.matchedPaymentId!, now);
+        await _c.checks.setStatus(check.id, CheckStatus.fulfilled, matchedPaymentId: v.matchedPaymentId);
+        final tid = check.receiptTid;
+        if (tid != null) {
+          await _c.used.add(UsedReceipt(
+            receiptTid: tid,
+            checkId: check.id,
+            source: UsedReceiptSource.fulfilled,
+            usedAt: now,
+          ));
+        }
+        return _c.done(check.id);
+      });
 }

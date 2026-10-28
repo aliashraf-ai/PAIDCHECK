@@ -14,6 +14,10 @@ const domainPaths = <String>[
   'core/names.dart',
   'core/time.dart',
   'core/rules_shape.dart',
+  'core/tracking.dart',
+  'actions/',
+  'check/check_evaluator.dart',
+  'check/check_flow.dart',
   'matcher/',
   // Screenshot OCR: everything except the ML Kit engine and the asset loader.
   'check/image_hash.dart',

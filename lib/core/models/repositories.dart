@@ -9,6 +9,7 @@ import 'conflict.dart';
 import 'enums.dart';
 import 'ledger_payment.dart';
 import 'payment_draft.dart';
+import 'tracking_gap.dart';
 import 'verdict.dart';
 
 /// `ledger_payments` (PRD §6.1).
@@ -122,6 +123,26 @@ abstract interface class SettingsRepository {
   Future<String?> getRaw(String key);
 }
 
+/// `tracking_gaps`: when notification tracking was (or may have been) down.
+abstract interface class TrackingGapRepository {
+  Future<List<TrackingGap>> all();
+
+  /// The gap that has no end yet, if any.
+  Future<TrackingGap?> open();
+
+  Future<void> start(int startAt);
+
+  Future<void> end(int id, int endAt);
+
+  /// Adds a gap that is already over.
+  Future<void> addClosed(int startAt, int endAt);
+
+  /// Last time the app saw the listener working (UTC ms, 0 = never).
+  Future<int> lastHealthyAt();
+
+  Future<void> markHealthy(int at);
+}
+
 /// Free checks used per week (`free_usage`). Not cleared by "Delete all
 /// PaidCheck data", so wiping the app's data does not hand out new checks.
 abstract interface class FreeUsageRepository {
@@ -138,4 +159,10 @@ abstract interface class LifecycleRepository {
 
   /// Deletes everything except the install ID.
   Future<void> deleteAll();
+}
+
+/// Runs several repository calls as one all-or-nothing database transaction
+/// (PRD §9.4: every action is a single transaction).
+abstract interface class TransactionRunner {
+  Future<T> run<T>(Future<T> Function() action);
 }

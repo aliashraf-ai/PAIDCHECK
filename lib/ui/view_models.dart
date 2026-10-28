@@ -107,6 +107,9 @@ class VerdictScreenData {
   final VerdictCode state;
   final bool holdDispatch;
   final bool mismatch;
+
+  /// Verdict 6 because PaidCheck wasn't listening at that time.
+  final bool gap;
   final bool edited;
   final int checkId;
   final int checkedAt;
@@ -139,6 +142,7 @@ class VerdictScreenData {
     required this.amountPaisa,
     this.holdDispatch = false,
     this.mismatch = false,
+    this.gap = false,
     this.edited = false,
     this.ceilingPaisa = 500000,
     this.eyebrow = '',

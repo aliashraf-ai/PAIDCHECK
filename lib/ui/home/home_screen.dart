@@ -7,6 +7,7 @@ import '../../bridge/paidcheck_channel.dart';
 import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
+import 'silent_wallet_hint.dart';
 
 /// Home (H1 / H2): listener health, the one big action, what needs attention.
 class HomeScreen extends ConsumerWidget {
@@ -26,8 +27,10 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider).asData?.value;
-    final health =
-        ref.watch(listenerHealthProvider).asData?.value ?? ListenerHealth.off;
+    // null while the first check runs (it may wait a moment for a rebind):
+    // show no alarm until we know. A refresh keeps the previous answer.
+    final health = ref.watch(listenerHealthProvider).value;
+    final listening = health == null || health.enabled;
     final plan = ref.watch(planProvider).asData?.value;
     final payments = ref.watch(paymentsProvider).asData?.value ?? const [];
     final checks = ref.watch(checksProvider).asData?.value ?? const [];
@@ -46,8 +49,9 @@ class HomeScreen extends ConsumerWidget {
           onBell: onSeeAll,
         ),
         const SizedBox(height: 12),
-        if (health.enabled) ...[
-          _ListeningPill(lastPaymentSeenAt: health.lastPaymentSeenAt),
+        if (listening) ...[
+          if (health != null) _ListeningPill(lastPaymentSeenAt: health.lastPaymentSeenAt),
+          const SilentWalletHint(),
           const SizedBox(height: 14),
           _CheckCard(onPickGallery: onPickGallery),
           const SizedBox(height: 12),
@@ -70,6 +74,7 @@ class HomeScreen extends ConsumerWidget {
           ],
         ] else ...[
           _NotListeningCard(
+            accessOn: health.accessOn,
             onFix: () async {
               await PaidCheckBridge.openListenerSettings();
               ref.invalidate(listenerHealthProvider);
@@ -220,7 +225,11 @@ class _ListeningPill extends StatelessWidget {
 class _NotListeningCard extends StatelessWidget {
   final VoidCallback onFix;
 
-  const _NotListeningCard({required this.onFix});
+  /// Access is still on in settings, but Android stopped the service and a
+  /// rebind did not bring it back.
+  final bool accessOn;
+
+  const _NotListeningCard({required this.onFix, required this.accessOn});
 
   @override
   Widget build(BuildContext context) {
@@ -242,12 +251,19 @@ class _NotListeningCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Notification access was turned off, so new payments aren\'t being '
-            "recorded. Checks may wrongly say 'No payment found'.",
+            accessOn
+                ? 'Android stopped PaidCheck from listening and it could not restart. '
+                    'Open the settings, switch PaidCheck off and on again. New payments '
+                    "aren't being recorded until then."
+                : "Notification access was turned off, so new payments aren't being "
+                    "recorded. Checks may wrongly say 'No payment found'.",
             style: AppText.small.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 14),
-          AppButton(label: 'Turn access back on', onPressed: onFix),
+          AppButton(
+            label: accessOn ? 'Open notification settings' : 'Turn access back on',
+            onPressed: onFix,
+          ),
         ],
       ),
     );
