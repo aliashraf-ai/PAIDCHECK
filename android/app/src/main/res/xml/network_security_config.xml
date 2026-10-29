@@ -5,13 +5,14 @@
      usage reporting) cannot complete. Only the license host is trusted.
      The app's own license client is Dart, which has its own trust store and
      is limited to licenseServerUrl in lib/billing/license_config.dart.
-     If you use a custom domain instead of workers.dev, add it below. -->
+     Only this one host is trusted. If the Worker moves to another domain,
+     change it here and in licenseServerUrl. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors />
     </base-config>
     <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="true">workers.dev</domain>
+        <domain includeSubdomains="false">paidcheck-license.paidcheck.workers.dev</domain>
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

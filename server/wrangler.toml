@@ -10,7 +10,7 @@ SIGNING_KID = "k1"
 # and paste the id it prints below.
 [[kv_namespaces]]
 binding = "KEYS"
-id = "PASTE_KV_NAMESPACE_ID_HERE"
+id = "6e8c38a7e5684323be58551be7cdd55c"
 
 # Secrets are NOT set here. Use `npx wrangler secret put <NAME>`:
 #   ADMIN_SECRET, HMAC_SECRET, SIGNING_PRIVATE_KEY
