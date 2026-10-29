@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paidcheck/actions/action_context.dart';
 import 'package:paidcheck/actions/action_result.dart';
 import 'package:paidcheck/actions/check_actions.dart';
+import 'package:paidcheck/billing/plan_gate.dart';
 import 'package:paidcheck/check/check_flow.dart';
 import 'package:paidcheck/core/models/models.dart';
 
@@ -23,7 +24,7 @@ VerdictCode codeOf(CheckOutcome? o) => o!.check.verdict;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  test('1 · PlanGate runs before OCR; new checks count on the free plan; Check again never does; Pro does not count', () async {
+  test('1 · a free check is used on the server before OCR; offline or at the limit nothing is read; Check again is free; Pro does not count', () async {
     final r = await _rig();
     final names = ['Ali', 'Bilal', 'Chand', 'Danish', 'Eman'];
     CheckOutcome? first;
@@ -31,30 +32,39 @@ void main() {
       final o = await r.scan(r.receipt(1000 + i * 100, name: names[i]));
       first ??= o;
       expect(o!.check.counted, isTrue, reason: 'check ${i + 1} used a free check');
+      expect(r.server.used, i + 1, reason: 'the server count moves before the check is stored');
     }
     expect((await r.gate.info()).freeChecksLeft, 0);
     expect(r.ocr.calls, 5);
 
-    // Limit reached: no OCR at all, no new check, even by editing an old one.
+    // Limit reached: no OCR at all, and editing an old check (a new check) is refused too.
     r.ocr.lines = r.receipt(2000, name: 'Faraz');
-    expect(await r.flow.begin(r.image()), isA<IntakeBlocked>());
+    final blocked = await r.flow.begin(r.image());
+    expect((blocked as IntakeBlocked).reason, GateDenied.limitReached);
+    expect((await r.flow.startEdit()).denied, GateDenied.limitReached);
     expect(r.ocr.calls, 5, reason: 'the gate comes before OCR');
-    final fields = CheckEvaluatorFields.of(first!.check);
-    expect(await r.flow.submit(CheckInput(fields: fields, imageSha256: 'x', parentCheckId: first.check.id)), isNull);
     expect((await r.checks.summaries()).length, 5);
 
     // Check again is free and works at the limit.
-    expect(await r.flow.recheck(first.check.id), isNotNull);
-    expect((await r.gate.info()).freeChecksLeft, 0);
+    expect(await r.flow.recheck(first!.check.id), isNotNull);
+    expect(r.server.calls, 7, reason: 'rechecking never asks the server');
     expect(r.drains, 1);
+
+    // Offline on the free plan: nothing is read, and the person is told to connect.
+    final off = await _rig();
+    off.server.offline = true;
+    off.ocr.lines = off.receipt(1500, name: 'Ali');
+    expect((await off.flow.begin(off.image()) as IntakeBlocked).reason, GateDenied.offline);
+    expect(off.ocr.calls, 0);
+    expect(PlanGate.offlineMessage, 'Connect to the internet to use free checks.');
 
     // Pro: stored as not counted.
     final pro = await _rig(gate: FakeGate(pro: true));
     expect((await pro.scan(pro.receipt(1500, name: 'Ali')))!.check.counted, isFalse);
     await r.close();
+    await off.close();
     await pro.close();
   });
-
   test('2 · every verdict through the real flow: fast path, review form, tracking gap', () async {
     final r = await _rig(gate: FakeGate());
 
@@ -99,7 +109,7 @@ void main() {
       edited: true,
       orderNote: 'Cake',
     ));
-    expect(fixed!.check.fieldsEdited, isTrue);
+    expect(fixed.check.fieldsEdited, isTrue);
     expect(fixed.check.orderNote, 'Cake');
     await r.close();
   });
@@ -201,6 +211,7 @@ void main() {
     final first = (await r.scan(r.receipt(4500, name: 'Kamran Javed')))!;
     expect(first.check.verdict, VerdictCode.noPaymentFound);
     final left = (await r.gate.info()).freeChecksLeft;
+    expect(left, 4);
 
     await r.pay(4500, name: 'Kamran Javed');
     final second = (await r.flow.recheck(first.check.id))!;
@@ -210,13 +221,14 @@ void main() {
     expect((await r.gate.info()).freeChecksLeft, left, reason: 'Check again never counts');
     expect(r.drains, 1);
 
-    // Edit after the verdict: a NEW check with a parent, counted; the old one stays.
+    // Edit after the verdict: a NEW check (asks the server) with a parent, counted; the old one stays.
+    expect((await r.flow.startEdit()).allowed, isTrue);
     final edited = (await r.flow.submit(CheckInput(
       fields: const ReceiptFields(amountPaisa: 450000, payerName: 'kamran javed'),
       imageSha256: first.check.imageSha256,
       edited: true,
       parentCheckId: first.check.id,
-    )))!;
+    )));
     expect(edited.check.id, isNot(first.check.id));
     expect((edited.check.parentCheckId, edited.check.counted, edited.check.fieldsEdited), (first.check.id, true, true));
     expect((await r.gate.info()).freeChecksLeft, left - 1);

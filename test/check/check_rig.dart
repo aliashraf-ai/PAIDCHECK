@@ -1,10 +1,11 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:paidcheck/actions/action_context.dart';
 import 'package:paidcheck/actions/check_actions.dart';
+import 'package:paidcheck/billing/device_key.dart';
 import 'package:paidcheck/billing/license_api.dart';
 import 'package:paidcheck/billing/license_manager.dart';
 import 'package:paidcheck/billing/install_id.dart';
@@ -52,11 +53,32 @@ class FakeGate implements PlanGate {
   @override
   Future<PlanInfo> info() async => PlanInfo(isPro: pro, freeChecksLeft: 5);
   @override
-  Future<bool> canStartCheck() async => true;
+  Future<GateDecision> authorizeNewCheck() async => const GateDecision.allowed();
   @override
   Future<bool> canViewPayments() async => pro;
+}
+
+/// The Worker's free-check counter: five per phone per week.
+class FakeFreeServer implements FreeCheckApi {
+  int used = 0;
+  bool offline = false;
+  int calls = 0;
+  int? staleUsed;
+
   @override
-  Future<void> recordCountedCheck() async {}
+  Future<FreeReply> useFreeCheck({required String deviceKey, required String installId}) async {
+    calls++;
+    if (offline) return const FreeReply(FreeOutcome.unreachable);
+    if (used >= 5) return const FreeReply(FreeOutcome.limitReached, used: 5);
+    used++;
+    return FreeReply(FreeOutcome.ok, used: staleUsed ?? used);
+  }
+}
+
+class FakeDevice implements DeviceKeyProvider {
+  String? key = 'd' * 64;
+  @override
+  Future<String?> read() async => key;
 }
 
 class _NoServer implements LicenseApi {
@@ -72,6 +94,8 @@ class Rig {
   final db = PaidCheckDatabase.forTesting(NativeDatabase.memory());
   final clock = FixedClock(now0);
   final ocr = FakeOcr();
+  final server = FakeFreeServer();
+  final device = FakeDevice();
   late final LedgerRepository ledger = DriftLedgerRepository(db);
   late final CheckRepository checks = DriftCheckRepository(db);
   late final UsedReceiptRepository used = DriftUsedReceiptRepository(db);
@@ -102,6 +126,9 @@ class Rig {
           ),
           usage: usage,
           clock: trusted,
+          api: server,
+          device: device,
+          install: InstallId(MemorySecretStore()),
         );
     final rules = ReceiptRules.fromJson(
       jsonDecode(File('assets/rules/receipt_rules.json').readAsStringSync()) as Map<String, dynamic>,

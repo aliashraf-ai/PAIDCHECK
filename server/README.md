@@ -1,4 +1,4 @@
-# PaidCheck license server
+﻿# PaidCheck license server
 
 A Cloudflare Worker plus one KV namespace. It does three things:
 
@@ -6,6 +6,7 @@ A Cloudflare Worker plus one KV namespace. It does three things:
 |---|---|
 | `POST /v1/activate` `{key, installId}` | Binds the key to the first phone that uses it, refuses every other phone, returns a signed 7-day token. |
 | `POST /v1/refresh` `{key, installId}` | A new 7-day token, or `{"status":"revoked"}`. |
+| `POST /v1/free-check` `{deviceKey, installId}` | Uses one of the phone's 5 free checks for the current Pakistan week (Monday 00:00 PKT). Counted by HMAC of the device key, so reinstalling or clearing data gives nothing back. Replies `ok` (with `used`) or `limit_reached`. |
 | `/admin` | Create keys (`PC-XXXX-XXXX-XXXX`), list them with status and phone, revoke, unbind. Password = `ADMIN_SECRET`. |
 
 Keys are stored only as HMACs. The key is shown once, when you create it.

@@ -1,4 +1,4 @@
-/// Repository interfaces: the only way the rest of the app reads or writes
+﻿/// Repository interfaces: the only way the rest of the app reads or writes
 /// stored data. Pure Dart; the drift implementations live in `lib/core/db/`
 /// and `lib/ledger/`. State and UI depend on these, never on the database.
 library;
@@ -150,6 +150,10 @@ abstract interface class FreeUsageRepository {
   Future<int> usedIn(int weekStart);
 
   Future<void> increment(int weekStart);
+
+  /// Sets the count to [used] if that is higher than what is stored (the
+  /// server's count wins; a stale answer never lowers it).
+  Future<void> raiseTo(int weekStart, int used);
 }
 
 /// Retention and "Delete all PaidCheck data" (PRD §6.8).

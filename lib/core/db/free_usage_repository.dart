@@ -25,4 +25,13 @@ class DriftFreeUsageRepository implements FreeUsageRepository {
               FreeUsageRow(weekStart: weekStart, used: used + 1),
             );
       });
+
+  @override
+  Future<void> raiseTo(int weekStart, int used) => _db.transaction(() async {
+        if (used > await usedIn(weekStart)) {
+          await _db.into(_db.freeUsage).insertOnConflictUpdate(
+                FreeUsageRow(weekStart: weekStart, used: used),
+              );
+        }
+      });
 }

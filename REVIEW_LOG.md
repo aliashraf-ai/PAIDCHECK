@@ -213,3 +213,12 @@ Deferred / for Ali to confirm:
 **Module 7: state management / check flow — DONE**
 
 ---
+
+## Free checks counted on the server
+
+- **Worker**: `POST /v1/free-check {deviceKey, installId}` (`server/src/free.ts`). KV record `free:<weekStart>:<HMAC(deviceKey)>`, max 5 per Pakistan week (Monday 00:00 UTC+5, server clock), kept 8 weeks. Raw device key never stored. Malformed bodies get 400. `/admin` has a "Free checks" table (week, phone hash, used/5, last install, last used) and a this-week total (`GET /admin/api/free`).
+- **Device key**: `DeviceKey.kt` = `sha256("paidcheck-device-v1:" + ANDROID_ID)` hex via the `deviceKey` bridge method.
+- **App**: `PlanGate.authorizeNewCheck()` replaces `canStartCheck`/`recordCountedCheck`. Pro: allowed with no network. Free: the server is asked first, before OCR; `ok` allows, `limit_reached` shows the paywall, no answer (offline, rate-limited, no device key) shows "Connect to the internet to use free checks." and reads nothing. `free_usage` is now only a display mirror (the server's count can raise it, never lower it). Entry points that ask: `CheckFlow.begin` (share and gallery) and `CheckFlow.startEdit` (editing a verdict is a new check); `submit` and Check again never ask.
+- **Network**: `license_client.dart` has three bodies, now enforced by the architecture test: `{key, installId}` twice and `{deviceKey, installId}`.
+- **Tests**: new: `server/test/license.test.ts` free-check test; `DeviceKeyTest.kt`. Rewritten for the new rules (old behaviour no longer exists): `licensing_test.dart` gate test, `check_flow_test.dart` test 1 (and test 5 now calls `startEdit`), architecture network-boundary test. Totals: Dart 282, server 4, Kotlin unit tests green.
+- Consequences/notes for Ali: (1) until the Worker is deployed and `licenseServerUrl` is set, free users cannot start any check (Pro by key needs the server too); on a dev phone use a Pro key from a deployed dev Worker. (2) A check started and abandoned before the verdict has still used its free check. (3) `docs/data_safety.md` and `docs/privacy_policy.md` still say no data leaves the phone; they must be updated to declare the hashed device ID and install ID sent to the license server before release. (4) Factory reset changes ANDROID_ID and so gives a new five (accepted, PRD 13.8).

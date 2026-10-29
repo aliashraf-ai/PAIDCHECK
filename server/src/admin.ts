@@ -1,6 +1,7 @@
 import { safeEqual } from './crypto.ts';
 import { type Env, type KeyRecord, generateKey, keyId, kvName, loadRecord, saveRecord } from './license.ts';
 import { ADMIN_PAGE } from './admin_page.ts';
+import { FREE_PER_WEEK, listFree, weekStartMs } from './free.ts';
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -59,6 +60,9 @@ export async function handleAdmin(req: Request, env: Env, url: URL, now: number)
 
   if (!url.pathname.startsWith('/admin/api/')) return json({ status: 'not_found' }, 404);
   if (req.method === 'GET' && url.pathname === '/admin/api/keys') return json(await listKeys(env));
+  if (req.method === 'GET' && url.pathname === '/admin/api/free') {
+    return json({ currentWeek: weekStartMs(now), max: FREE_PER_WEEK, rows: await listFree(env) });
+  }
 
   // Writes must come from the admin page itself (blocks cross-site form posts).
   if (req.method !== 'POST' || req.headers.get('x-admin') !== '1' || req.headers.get('origin') !== url.origin) {

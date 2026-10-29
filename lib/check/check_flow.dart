@@ -17,9 +17,11 @@ sealed class Intake {
   const Intake();
 }
 
-/// The plan gate said no (free checks used up). OCR did not run.
+/// The plan gate said no (free checks used up, or offline on the free plan).
+/// OCR did not run.
 class IntakeBlocked extends Intake {
-  const IntakeBlocked();
+  final GateDenied reason;
+  const IntakeBlocked(this.reason);
 }
 
 class IntakeRead extends Intake {
@@ -104,17 +106,23 @@ class CheckFlow {
     required this._drainInbox,
   });
 
-  /// Gate first, OCR second (PRD §8.1): a blocked plan never reads the image.
+  /// Gate first, OCR second (PRD §8.1): a free check is used on the server
+  /// before the image is read, and a blocked plan never reads it.
   Future<Intake> begin(Uint8List imageBytes) async {
-    if (!await _gate.canStartCheck()) return const IntakeBlocked();
+    final d = await _gate.authorizeNewCheck();
+    if (!d.allowed) return IntakeBlocked(d.denied!);
     return IntakeRead(await _reader.read(imageBytes));
   }
 
-  /// Runs the matcher on [input] and stores it as a new check. Null if the
-  /// plan gate says no (every route to a new check goes through the gate).
-  /// A new check is one free check unless the person has Pro (§8.4).
-  Future<CheckOutcome?> submit(CheckInput input) async {
-    if (!await _gate.canStartCheck()) return null;
+  /// Editing a verdict starts a NEW check (PRD §8.4), so it goes through the
+  /// gate like a shared screenshot. Call this when the edit starts; [submit]
+  /// then stores the check without asking again.
+  Future<GateDecision> startEdit() => _gate.authorizeNewCheck();
+
+  /// Runs the matcher on [input] and stores it as a new check. The gate has
+  /// already been passed ([begin] or [startEdit]). A new check is stored as
+  /// counted unless the person has Pro (§8.4).
+  Future<CheckOutcome> submit(CheckInput input) async {
     final pro = (await _gate.info()).isPro;
     final now = _clock.nowMillis();
 
@@ -141,11 +149,10 @@ class CheckFlow {
         orderNote: input.orderNote,
         lastEvaluatedAt: now,
       ));
-      if (!pro) await _gate.recordCountedCheck();
       await _freezeIfConflict(id, verdict, now);
       return id;
     });
-    return outcome(id);
+    return (await outcome(id))!;
   }
 
   /// Check again: drains the inbox, re-runs the matcher on the saved,

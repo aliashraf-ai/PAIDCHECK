@@ -17,6 +17,8 @@ import 'package:paidcheck/core/db/lifecycle_repository.dart';
 import 'package:paidcheck/core/models/repositories.dart';
 import 'package:paidcheck/core/time.dart';
 
+import '../check/check_rig.dart' show FakeDevice, FakeFreeServer;
+
 const _pkg = 'com.paidcheck.app';
 int _utc(int y, int mo, int d, [int h = 0, int mi = 0]) =>
     DateTime.utc(y, mo, d, h, mi).millisecondsSinceEpoch;
@@ -29,6 +31,10 @@ class _MemoryUsage implements FreeUsageRepository {
   Future<int> usedIn(int weekStart) async => weeks[weekStart] ?? 0;
   @override
   Future<void> increment(int weekStart) async => weeks[weekStart] = (weeks[weekStart] ?? 0) + 1;
+  @override
+  Future<void> raiseTo(int weekStart, int used) async {
+    if (used > (weeks[weekStart] ?? 0)) weeks[weekStart] = used;
+  }
 }
 
 /// Stands in for the server: signs real Ed25519 tokens with a throwaway key.
@@ -78,6 +84,8 @@ class _Rig {
   late final LicenseManager manager;
   late final PlanGate gate;
   final usage = _MemoryUsage();
+  final free = FakeFreeServer();
+  final deviceKey = FakeDevice();
 
   static Future<_Rig> create() async {
     final r = _Rig();
@@ -93,7 +101,14 @@ class _Rig {
       install: install,
       clock: r.clock,
     );
-    r.gate = PlanGate(license: r.manager, usage: r.usage, clock: r.clock);
+    r.gate = PlanGate(
+      license: r.manager,
+      usage: r.usage,
+      clock: r.clock,
+      api: r.free,
+      device: r.deviceKey,
+      install: install,
+    );
     return r;
   }
 
@@ -146,8 +161,8 @@ void main() {
     expect(await placeholder.verify(token, installId: install, now: iat), isNull);
   });
 
-  test('2 · gate: 5 free checks per Pakistan week, 6th blocked, clock rollback does not reopen the week, Pro unlimited', () async {
-    // Weeks run Monday 00:00 PKT (UTC+5).
+  test('2 · gate: 5 free checks per week counted by the server, none when offline or at the limit, Pro works offline', () async {
+    // Weeks run Monday 00:00 PKT (UTC+5); the phone only mirrors the server's count for display.
     expect(weekStartOf(_utc(2026, 11, 8, 18, 59)), _utc(2026, 11, 1, 19));
     expect(weekStartOf(_utc(2026, 11, 8, 19)), _utc(2026, 11, 8, 19));
 
@@ -155,31 +170,38 @@ void main() {
     expect((await r.gate.info()).freeChecksLeft, 5);
     expect(await r.gate.canViewPayments(), isFalse, reason: 'Payments rows are Pro-only');
 
-    for (var i = 0; i < 5; i++) {
-      expect(await r.gate.canStartCheck(), isTrue, reason: 'check ${i + 1}');
-      await r.gate.recordCountedCheck();
+    for (var i = 1; i <= 5; i++) {
+      expect((await r.gate.authorizeNewCheck()).allowed, isTrue, reason: 'check $i');
+      expect((await r.gate.info()).freeChecksLeft, 5 - i);
     }
-    expect(await r.gate.canStartCheck(), isFalse, reason: 'the 6th check is blocked');
+    expect((await r.gate.authorizeNewCheck()).denied, GateDenied.limitReached, reason: 'the 6th check is blocked');
+    expect(r.free.calls, 6);
 
-    // Clock moved back ten days: the trusted clock stays put, the week stays used up.
-    r.advance(-10 * Span.day);
-    expect(await r.gate.canStartCheck(), isFalse);
+    // A stale or lower answer never gives checks back on the phone.
+    r.free.used = 2;
+    r.free.staleUsed = 1;
+    expect((await r.gate.authorizeNewCheck()).allowed, isTrue);
+    expect((await r.gate.info()).freeChecksLeft, 0);
 
-    // Next Monday 00:00 PKT: a new week.
-    r.device.now = _utc(2026, 11, 8, 19);
-    expect((await r.gate.info()).freeChecksLeft, 5);
-    expect(await r.gate.canStartCheck(), isTrue);
+    // Offline, or no device key: free checks are refused (the screen says to connect).
+    final off = await _Rig.create();
+    off.free.offline = true;
+    expect((await off.gate.authorizeNewCheck()).denied, GateDenied.offline);
+    off.free.offline = false;
+    off.deviceKey.key = null;
+    expect((await off.gate.authorizeNewCheck()).denied, GateDenied.offline);
+    expect(off.free.calls, 1, reason: 'without a device key nothing is sent');
 
-    // Pro: unlimited, nothing counted, Payments allowed.
+    // Pro: unlimited, offline, and the server is never asked.
     await r.manager.activate('pc-aaaa-bbbb-cccc');
+    final before = r.free.calls;
+    r.free.offline = true;
     for (var i = 0; i < 8; i++) {
-      await r.gate.recordCountedCheck();
+      expect((await r.gate.authorizeNewCheck()).allowed, isTrue);
     }
-    expect(await r.usage.usedIn(weekStartOf(r.clock.nowMillis())), 0);
-    expect(await r.gate.canStartCheck(), isTrue);
+    expect(r.free.calls, before);
     expect(await r.gate.canViewPayments(), isTrue);
   });
-
   test('3 · license lifecycle: activate, silent daily refresh, offline until expiry, revoked turns Pro off', () async {
     final r = await _Rig.create();
     expect((await r.manager.state()).status, LicenseStatus.none);

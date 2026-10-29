@@ -22,6 +22,8 @@ export const ADMIN_PAGE = `<!doctype html>
 <form id="make"><input id="label" placeholder="Who is it for? (e.g. Ahmed, Gulberg shop)" maxlength="60"><button>Create key</button></form>
 <div id="fresh">New key (shown once, copy it now): <code id="newkey"></code></div>
 <div class="wrap"><table><thead><tr><th>Label</th><th>Key ID</th><th>Status</th><th>Install</th><th>Created</th><th>Last seen</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<h1 style="margin-top:28px">Free checks <span id="freeTotal" style="font-weight:400;font-size:14px"></span></h1>
+<div class="wrap"><table><thead><tr><th>Week starting (Mon, PKT)</th><th>Phone</th><th>Used</th><th>Last install</th><th>Last used</th></tr></thead><tbody id="free"></tbody></table></div>
 <script>
 const H={'x-admin':'1','content-type':'application/json'};
 const when=t=>t?new Date(t).toLocaleString():'-';
@@ -42,9 +44,20 @@ async function load(){
     if(k.install&&!k.revoked){act(a,'Unbind','/admin/api/keys/'+k.id+'/unbind','Unbind? The key can then be used on a different phone.');}
     tr.appendChild(a);body.appendChild(tr);}
 }
+async function loadFree(){
+  const d=await (await fetch('/admin/api/free')).json();
+  const body=document.getElementById('free');body.replaceChildren();
+  const now=d.rows.filter(r=>r.week===d.currentWeek);
+  document.getElementById('freeTotal').textContent='this week: '+now.length+' phone(s), '+now.reduce((s,r)=>s+r.used,0)+' checks';
+  for(const r of d.rows){const tr=document.createElement('tr');
+    cell(tr,new Date(r.week).toLocaleDateString()+(r.week===d.currentWeek?' (this week)':''));
+    cell(tr,r.device.slice(0,10),'mono');
+    cell(tr,r.used+' / '+d.max,r.used>=d.max?'s-revoked':'');
+    cell(tr,r.lastInstall.slice(0,12)+'...','mono');cell(tr,when(r.lastAt));body.appendChild(tr);}
+}
 document.getElementById('make').onsubmit=async e=>{e.preventDefault();
   const r=await call('/admin/api/keys',{label:document.getElementById('label').value});
   if(r.key){document.getElementById('newkey').textContent=r.key;document.getElementById('fresh').style.display='block';document.getElementById('label').value='';}
   load();};
-load();
+load();loadFree();
 </script></body></html>`;

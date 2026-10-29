@@ -64,6 +64,8 @@ object PaidCheckChannel {
                         )
                     }
 
+                    "deviceKey" -> result.success(DeviceKey.of(appContext))
+
                     "requestRebind" -> {
                         // Only meaningful while access is on; the system ignores it otherwise.
                         result.success(

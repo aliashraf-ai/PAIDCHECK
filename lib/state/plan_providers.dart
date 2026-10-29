@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../billing/device_key.dart';
 import '../billing/install_id.dart';
 import '../billing/license_client.dart';
 import '../billing/license_config.dart';
@@ -9,6 +10,7 @@ import '../billing/plan_token.dart';
 import '../billing/secret_store.dart';
 import '../billing/secure_secret_store.dart';
 import '../billing/trusted_clock.dart';
+import '../bridge/device_key_channel.dart';
 import 'data_providers.dart';
 import 'ledger_providers.dart';
 
@@ -23,13 +25,19 @@ final trustedClockProvider = Provider<TrustedClock>((ref) {
   return clock;
 });
 
+final installIdProvider = Provider<InstallId>((ref) => InstallId(ref.watch(secretStoreProvider)));
+
+/// The one object that talks to the license server (activate, refresh, free checks).
+final licenseClientProvider = Provider<LicenseClient>((ref) => LicenseClient(licenseServerUrl));
+
+final deviceKeyProvider = Provider<DeviceKeyProvider>((ref) => const ChannelDeviceKey());
+
 final licenseManagerProvider = Provider<LicenseManager>((ref) {
-  final store = ref.watch(secretStoreProvider);
   return LicenseManager(
-    store: store,
-    api: LicenseClient(licenseServerUrl),
+    store: ref.watch(secretStoreProvider),
+    api: ref.watch(licenseClientProvider),
     verifier: TokenVerifier.fromParts(licensePublicKeys, packageName: licensePackageName),
-    install: InstallId(store),
+    install: ref.watch(installIdProvider),
     clock: ref.watch(trustedClockProvider),
   );
 });
@@ -38,6 +46,9 @@ final planGateProvider = Provider<PlanGate>((ref) => PlanGate(
       license: ref.watch(licenseManagerProvider),
       usage: ref.watch(freeUsageRepositoryProvider),
       clock: ref.watch(trustedClockProvider),
+      api: ref.watch(licenseClientProvider),
+      device: ref.watch(deviceKeyProvider),
+      install: ref.watch(installIdProvider),
     ));
 
 /// What the plan gate says right now. Pro is on only while a signed license

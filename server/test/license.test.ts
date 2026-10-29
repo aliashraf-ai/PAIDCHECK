@@ -106,3 +106,41 @@ test('only hashes are stored, and repeated wrong keys are rate limited', async (
   // Another address is unaffected.
   assert.equal((await post('/v1/activate', { key, installId: INSTALL_A }, { 'cf-connecting-ip': '8.8.8.8' })).body.status, 'ok');
 });
+
+test('free checks: 5 per phone per Pakistan week, counted by HMAC(deviceKey), shown on /admin', async () => {
+  const device = 'd'.repeat(64);
+  const other = 'e'.repeat(64);
+  const sun = Date.UTC(2026, 10, 8, 18, 59, 59); // Sunday 23:59:59 PKT
+  const mon = Date.UTC(2026, 10, 8, 19, 0, 0); // Monday 00:00:00 PKT
+  const ask = (deviceKey: string, installId: string, now: number) =>
+    post('/v1/free-check', { deviceKey, installId }, {}, now);
+
+  for (let i = 1; i <= 5; i++) {
+    // Reinstalling (a new installId) on the same phone does not reset anything.
+    const r = await ask(device, i % 2 ? INSTALL_A : INSTALL_B, sun - 1000 * i);
+    assert.deepEqual([r.body.status, r.body.used, r.body.left], ['ok', i, 5 - i]);
+  }
+  const sixth = await ask(device, INSTALL_B, sun);
+  assert.deepEqual([sixth.body.status, sixth.body.used, sixth.body.left], ['limit_reached', 5, 0]);
+  assert.equal((await ask(other, INSTALL_A, sun)).body.used, 1, 'another phone has its own five');
+
+  // Monday 00:00 Pakistan time starts a new week.
+  const fresh = await ask(device, INSTALL_A, mon);
+  assert.deepEqual([fresh.body.status, fresh.body.used], ['ok', 1]);
+
+  assert.equal((await post('/v1/free-check', { deviceKey: 'short', installId: INSTALL_A })).status, 400);
+  assert.equal((await post('/v1/free-check', { deviceKey: device })).status, 400);
+
+  // The raw device key is never stored.
+  const stored = JSON.stringify([...(ENV.KEYS as MemoryKV).data.entries()]);
+  assert.ok(!stored.includes(device) && !stored.includes(other));
+
+  // /admin lists the usage, and only with the password.
+  assert.equal((await handle(new Request(HOST + '/admin/api/free'), ENV, mon)).status, 401);
+  const res = await handle(new Request(HOST + '/admin/api/free', { headers: { authorization: adminAuth() } }), ENV, mon);
+  const data = (await res.json()) as any;
+  assert.equal(data.max, 5);
+  const used = data.rows.map((r: any) => [r.week, r.used]).sort();
+  assert.deepEqual(used, [[Date.UTC(2026, 10, 1, 19), 1], [Date.UTC(2026, 10, 1, 19), 5], [mon, 1]].sort());
+  assert.equal(data.currentWeek, mon);
+});

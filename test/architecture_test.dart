@@ -1,4 +1,4 @@
-/// Enforces the dependency rules in ARCHITECTURE.md. A violation fails the build.
+﻿/// Enforces the dependency rules in ARCHITECTURE.md. A violation fails the build.
 library;
 
 import 'dart:io';
@@ -28,6 +28,7 @@ const domainPaths = <String>[
   'check/screenshot_reader.dart',
   // Licensing logic. license_client.dart (network) and secure_secret_store.dart
   // (platform storage) are the only billing files outside the domain layer.
+  'billing/device_key.dart',
   'billing/install_id.dart',
   'billing/license_api.dart',
   'billing/license_config.dart',
@@ -128,7 +129,7 @@ void main() {
   group('licensing is isolated and is the only networking (PRD 4, 12.6, 13)', () {
     const client = 'billing/license_client.dart';
 
-    test('only license_client.dart uses the network, and it sends only {key, installId}', () {
+    test('only license_client.dart uses the network, and it sends only {key|deviceKey, installId}', () {
       final networking = RegExp(
         r'HttpClient|HttpOverrides|WebSocket|Socket\.connect|RawSocket|package:http/|package:dio|package:web_socket',
       );
@@ -140,9 +141,15 @@ void main() {
       expect(bad, isEmpty, reason: 'networking outside $client: ${bad.join(', ')}');
 
       final source = File('lib/$client').readAsStringSync();
-      final body = RegExp(r'jsonEncode\(\{([^}]*)\}\)').allMatches(source).toList();
-      expect(body, hasLength(1));
-      expect(body.single.group(1)!.replaceAll(RegExp(r'\s'), ''), "'key':key,'installId':installId");
+      final bodies = RegExp(r'jsonEncode\(\{([^}]*)\}\)')
+          .allMatches(source)
+          .map((m) => m.group(1)!.replaceAll(RegExp(r'\s'), ''))
+          .toList();
+      expect(bodies, [
+        "'key':key,'installId':installId", // activate
+        "'key':key,'installId':installId", // refresh
+        "'deviceKey':deviceKey,'installId':installId", // free check
+      ]);
       expect(source, contains("_base.scheme != 'https'"));
     });
 

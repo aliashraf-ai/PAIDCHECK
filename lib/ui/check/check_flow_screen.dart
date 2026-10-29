@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../actions/action_result.dart';
+import '../../billing/plan_gate.dart';
 import '../../bridge/host_port.dart';
 import '../../check/check_evaluator.dart';
 import '../../check/check_flow.dart';
@@ -102,8 +103,8 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
     final read = await (await _flow).begin(intake.bytes!);
     if (!mounted) return;
     switch (read) {
-      case IntakeBlocked():
-        return _blocked();
+      case IntakeBlocked(:final reason):
+        return _blocked(reason);
       case IntakeRead(:final reading):
         final ex = reading.extraction;
         setState(() {
@@ -120,8 +121,10 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
     }
   }
 
-  /// Free checks used up: the paywall, then leave (never OCR first, §8.1).
-  Future<void> _blocked() async {
+  /// No free check available (never OCR first, §8.1). Offline: say to connect.
+  /// Used up: the paywall, then leave.
+  Future<void> _blocked(GateDenied reason) async {
+    if (reason == GateDenied.offline) return _say(PlanGate.offlineMessage);
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (ctx) => PaywallScreen(
         limitReached: true,
@@ -140,7 +143,6 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
     });
     final out = await (await _flow).submit(input);
     if (!mounted) return;
-    if (out == null) return _blocked();
     _show(out);
     if (_multi != null) {
       _tell(_multi!);
@@ -177,7 +179,9 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
 
   /// Edit after a verdict starts a NEW check (counted), so the gate applies.
   Future<void> _edit(CheckOutcome o) async {
-    if (!await ref.read(planGateProvider).canStartCheck()) return _blocked();
+    final d = await (await _flow).startEdit();
+    if (!mounted) return;
+    if (!d.allowed) return _blocked(d.denied!);
     setState(() {
       _seed = _Seed(CheckEvaluator.fieldsOf(o.check), o.check.imageSha256, parent: o.check.id);
       _phase = _Phase.review;

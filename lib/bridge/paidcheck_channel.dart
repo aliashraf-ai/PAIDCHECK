@@ -50,6 +50,18 @@ class PaidCheckBridge {
     return Map<String, dynamic>.from(result);
   }
 
+  /// `sha256("paidcheck-device-v1:" + ANDROID_ID)` as hex, or null if the
+  /// phone gives no ID. Only this hash is ever sent anywhere (PRD 13.3).
+  static Future<String?> deviceKey() async {
+    try {
+      return await _methodChannel.invokeMethod<String>('deviceKey');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Ask Android to bind the listener again (only works while access is on).
   /// True if the request was made.
   static Future<bool> requestRebind() async {

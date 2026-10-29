@@ -1,4 +1,5 @@
 import { handleAdmin } from './admin.ts';
+import { useFreeCheck } from './free.ts';
 import { type Env, exchange } from './license.ts';
 
 const json = (data: unknown, status = 200) =>
@@ -14,6 +15,12 @@ export async function handle(req: Request, env: Env, now: number = Date.now()): 
 
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
     return handleAdmin(req, env, url, now);
+  }
+
+  if (req.method === 'POST' && url.pathname === '/v1/free-check') {
+    const b = (await req.json().catch(() => null)) as { deviceKey?: unknown; installId?: unknown } | null;
+    const out = b && typeof b === 'object' ? await useFreeCheck(env, b, now) : null;
+    return out ? json(out) : json({ status: 'bad_request' }, 400);
   }
 
   const route = req.method === 'POST' ? url.pathname : '';
