@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../bridge/paidcheck_channel.dart';
 import 'data_providers.dart';
 import 'platform_providers.dart';
 import 'settings_providers.dart';
@@ -20,7 +19,7 @@ class DefaultPrivacyActions implements PrivacyActions {
   @override
   Future<void> deleteAllData() async {
     // Stop the listener reading first, then delete.
-    await PaidCheckBridge.setConsent(false);
+    await _ref.read(nativePolicyProvider).setConsent(false);
     await _ref.read(lifecycleRepositoryProvider).deleteAll();
     await _ref.read(pinServiceProvider).clear();
     _ref.invalidate(settingsProvider);

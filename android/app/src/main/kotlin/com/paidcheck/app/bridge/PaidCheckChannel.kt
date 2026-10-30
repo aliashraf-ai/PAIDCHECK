@@ -3,6 +3,8 @@ package com.paidcheck.app.bridge
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import com.paidcheck.app.inbox.InboxStore
@@ -87,9 +89,17 @@ object PaidCheckChannel {
                     }
 
                     "openBatterySettings" -> {
-                        // Stub per M2 requirements (§16 M2.4)
-                        result.success(true)
+                        // The battery-optimisation list needs no permission. If a phone
+                        // has no such screen, fall back to PaidCheck's App info page.
+                        result.success(
+                            startSettings(appContext, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) ||
+                                openAppInfo(appContext),
+                        )
                     }
+
+                    "openAppInfo" -> result.success(openAppInfo(appContext))
+
+                    "appVersion" -> result.success(appVersion(appContext))
 
                     "isBatteryOptimised" -> {
                         try {
@@ -163,6 +173,34 @@ object PaidCheckChannel {
 
     fun notifyInboxUpdated() {
         eventSink?.success("inbox_updated")
+    }
+
+    /** "1.0.0 (1)": the version name and build number from the installed package. */
+    @Suppress("DEPRECATION")
+    private fun appVersion(context: Context): String = try {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+        "${info.versionName ?: ""} ($code)".trim()
+    } catch (_: Exception) {
+        ""
+    }
+
+    /** PaidCheck's own App info page (where "Allow restricted settings" lives). */
+    private fun openAppInfo(context: Context): Boolean = startSettings(
+        context,
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null),
+    )
+
+    private fun startSettings(context: Context, action: String, data: Uri? = null): Boolean = try {
+        val intent = Intent(action).apply {
+            if (data != null) this.data = data
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     private fun isListenerEnabled(context: Context): Boolean {

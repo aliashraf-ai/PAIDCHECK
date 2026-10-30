@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../bridge/paidcheck_channel.dart';
+import '../bridge/listener_port.dart';
 import '../core/models/models.dart';
 import '../core/time.dart';
 import '../core/tracking.dart';
 import 'data_providers.dart';
 import 'ledger_providers.dart';
+import 'platform_providers.dart';
 import 'settings_providers.dart';
 
 /// Reads the listener's state and can ask Android to restart it.
@@ -16,12 +17,14 @@ abstract interface class ListenerProbe {
 }
 
 class BridgeListenerProbe implements ListenerProbe {
-  const BridgeListenerProbe();
+  final ListenerAccess _listener;
+
+  const BridgeListenerProbe(this._listener);
 
   @override
   Future<ListenerSnapshot> read() async {
     try {
-      final s = await PaidCheckBridge.listenerStatus();
+      final s = await _listener.status();
       int ms(String k) => (s[k] as num?)?.toInt() ?? 0;
       return ListenerSnapshot(
         accessOn: (s['enabled'] as bool?) ?? false,
@@ -36,7 +39,7 @@ class BridgeListenerProbe implements ListenerProbe {
   }
 
   @override
-  Future<void> requestRebind() => PaidCheckBridge.requestRebind();
+  Future<void> requestRebind() => _listener.requestRebind();
 }
 
 /// Checks listener health on start and resume, asks for a rebind when access
@@ -131,7 +134,8 @@ final listenerHealthProvider = FutureProvider.autoDispose<ListenerHealth>((ref) 
   );
 });
 
-final listenerProbeProvider =Provider<ListenerProbe>((ref) => const BridgeListenerProbe());
+final listenerProbeProvider =
+    Provider<ListenerProbe>((ref) => BridgeListenerProbe(ref.watch(listenerAccessProvider)));
 
 final trackingMonitorProvider = Provider<TrackingMonitor>((ref) => TrackingMonitor(
       probe: ref.watch(listenerProbeProvider),

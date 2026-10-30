@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../bridge/paidcheck_channel.dart';
 import '../core/models/models.dart';
 import 'data_providers.dart';
+import 'platform_providers.dart';
 
 /// App settings (PRD §11). Reads and writes go through the repository.
 class SettingsNotifier extends AsyncNotifier<AppSettings> {
@@ -39,7 +39,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
 
   Future<void> setEnabledPackages(List<String> packages) async {
     await ref.read(settingsRepositoryProvider).setEnabledPackages(packages);
-    await PaidCheckBridge.setEnabledPackages(packages);
+    await ref.read(nativePolicyProvider).setEnabledPackages(packages);
     await _refresh();
   }
 
@@ -47,7 +47,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
   Future<void> giveConsent() async {
     final now = ref.read(clockProvider).nowMillis();
     await ref.read(settingsRepositoryProvider).setConsentGivenAt(now);
-    await PaidCheckBridge.setConsent(true);
+    await ref.read(nativePolicyProvider).setConsent(true);
     await _refresh();
   }
 

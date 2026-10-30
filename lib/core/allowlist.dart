@@ -10,7 +10,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../bridge/paidcheck_channel.dart';
 import 'rules_shape.dart';
 
 class WalletApp {
@@ -66,7 +65,10 @@ List<String> packagesToEnable(List<WalletApp> apps, {Set<String>? chosen}) => [
     ];
 
 /// Allowlist apps with their installed flag, ready for the wallet-apps screens.
-Future<List<WalletApp>> loadWalletApps() async {
+/// [installedPackages] says which of them are on this phone.
+Future<List<WalletApp>> loadWalletApps({
+  required Future<Set<String>> Function() installedPackages,
+}) async {
   List<WalletPackageSpec> specs;
   try {
     final rules = jsonDecode(
@@ -82,9 +84,7 @@ Future<List<WalletApp>> loadWalletApps() async {
 
   var installed = <String>{};
   try {
-    installed = (await PaidCheckBridge.installedPackages())
-        .map((m) => m['package'] ?? '')
-        .toSet();
+    installed = await installedPackages();
   } catch (_) {}
 
   return [

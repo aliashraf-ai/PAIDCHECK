@@ -7,17 +7,15 @@ import '../../bridge/host_port.dart';
 import '../../check/check_evaluator.dart';
 import '../../check/check_flow.dart';
 import '../../core/models/models.dart';
-import '../../core/names.dart';
 import '../../state/providers.dart';
 import '../history/check_detail_screen.dart';
 import '../kit/kit.dart';
-import '../paywall/license_key_screen.dart';
-import '../paywall/paywall_screen.dart';
 import '../verdict/order_confirmed_screen.dart';
 import '../verdict/owner_pin_sheet.dart';
 import '../verdict/verdict_data_builder.dart';
 import '../verdict/verdict_screen.dart';
 import '../view_models.dart';
+import 'check_flow_support.dart';
 import 'owner_prompts.dart';
 import 'resolve_flow.dart';
 import 'reading_screen.dart';
@@ -44,23 +42,13 @@ class CheckFlowScreen extends ConsumerStatefulWidget {
 
 enum _Phase { reading, review, verdict, confirmed, message }
 
-/// What the review form starts from.
-class _Seed {
-  final ReceiptFields fields;
-  final String sha;
-  final bool tidUnclear;
-  final int? parent;
-  final String? debugText;
-  const _Seed(this.fields, this.sha, {this.tidUnclear = false, this.parent, this.debugText});
-}
-
 class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
   _Phase _phase = _Phase.reading;
   int _step = 0;
   String? _amountText;
   String _message = '';
   String? _multi;
-  _Seed? _seed;
+  ReviewSeed? _seed;
   CheckOutcome? _outcome;
 
   @override
@@ -77,9 +65,9 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
   }
 
   void _say(String text) => setState(() {
-        _phase = _Phase.message;
-        _message = text;
-      });
+    _phase = _Phase.message;
+    _message = text;
+  });
 
   Future<CheckFlow> get _flow => ref.read(checkFlowProvider.future);
 
@@ -93,11 +81,7 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
     if (!mounted) return;
     if (intake.error == ImageIntakeError.nothing) return widget.onFinish();
     if (!intake.ok) {
-      return _say(switch (intake.error) {
-        ImageIntakeError.notAnImage => 'Send a screenshot or photo of the receipt.',
-        ImageIntakeError.tooLarge => 'That image is too large to read.',
-        _ => "Couldn't open that image. Try sharing it again.",
-      });
+      return _say(intakeErrorMessage(intake.error));
     }
     _multi = intake.count > 1 ? '1 of ${intake.count} — share them one at a time' : null;
 
@@ -116,7 +100,7 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
           return _submit(CheckInput(fields: ex.fields, imageSha256: reading.imageSha256));
         }
         setState(() {
-          _seed = _Seed(
+          _seed = ReviewSeed(
             ex.fields,
             reading.imageSha256,
             tidUnclear: ex.tidUnclear,
@@ -131,14 +115,7 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
   /// Used up: the paywall, then leave.
   Future<void> _blocked(GateDenied reason) async {
     if (reason == GateDenied.offline) return _say(PlanGate.offlineMessage);
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (ctx) => PaywallScreen(
-        limitReached: true,
-        onEnterKey: () => Navigator.of(ctx).push(
-          MaterialPageRoute<void>(builder: (_) => const LicenseKeyScreen()),
-        ),
-      ),
-    ));
+    await showLimitPaywall(context);
     if (mounted) widget.onFinish();
   }
 
@@ -157,31 +134,11 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
   }
 
   void _show(CheckOutcome out) => setState(() {
-        _outcome = out;
-        _phase = _Phase.verdict;
-      });
+    _outcome = out;
+    _phase = _Phase.verdict;
+  });
 
-  void _onReview(ReviewResult r) {
-    final seed = _seed!;
-    final tid = normaliseTid(r.tid);
-    final name = normaliseName(r.payerName);
-    final base = seed.fields;
-    final edited = r.amountPaisa != base.amountPaisa || tid != base.tid || name != base.payerName;
-    _submit(CheckInput(
-      fields: ReceiptFields(
-        network: base.network,
-        tid: tid,
-        amountPaisa: r.amountPaisa,
-        payerName: name,
-        payerDigits: base.payerDigits,
-        receiptTime: base.receiptTime,
-      ),
-      imageSha256: seed.sha,
-      edited: edited,
-      orderNote: r.orderNote,
-      parentCheckId: seed.parent,
-    ));
-  }
+  void _onReview(ReviewResult r) => _submit(_seed!.inputFrom(r));
 
   /// Edit after a verdict starts a NEW check (counted), so the gate applies.
   Future<void> _edit(CheckOutcome o) async {
@@ -189,7 +146,7 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
     if (!mounted) return;
     if (!d.allowed) return _blocked(d.denied!);
     setState(() {
-      _seed = _Seed(CheckEvaluator.fieldsOf(o.check), o.check.imageSha256, parent: o.check.id);
+      _seed = ReviewSeed(CheckEvaluator.fieldsOf(o.check), o.check.imageSha256, parent: o.check.id);
       _phase = _Phase.review;
     });
   }
@@ -207,11 +164,7 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
         _tell('Something changed, so here is the new result.');
         await _reload(_outcome!.check.id);
       case ActionRefused(:final reason):
-        _tell(switch (reason) {
-          RefusalReason.noTid => 'No transaction ID to mark.',
-          RefusalReason.needsOwnerConfirmation => 'The owner must confirm this in the bank app.',
-          RefusalReason.notAllowed => "That can't be done now.",
-        });
+        _tell(refusalMessage(reason));
     }
   }
 
@@ -250,8 +203,12 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
         final i = await pickPayment(context, view.candidates);
         if (i == null || !mounted) return;
         const verified = 'I verified this payment in my bank app';
-        if (!await confirmInBankThenPin(context,
-            title: 'Pick the payment', body: 'Only pick it after checking in your bank app.', button: verified)) {
+        if (!await confirmInBankThenPin(
+          context,
+          title: 'Pick the payment',
+          body: 'Only pick it after checking in your bank app.',
+          button: verified,
+        )) {
           return;
         }
         await _apply(await act.claimLock.run(id, paymentId: o.candidates[i].id), done: leave);
@@ -260,15 +217,22 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
       case VerdictAction.viewOriginalOrder:
         final original = o.originalCheck;
         if (original == null) return _tell('The original order is no longer in History.');
-        await Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => CheckDetailScreen(check: CheckView.fromCheck(original)),
-        ));
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CheckDetailScreen(check: CheckView.fromCheck(original)),
+          ),
+        );
       case VerdictAction.ownerChooseOrder:
         if (await showOwnerPinSheet(context) && mounted) {
           await openResolveConflict(context, ref, o, onResolved: widget.onFinish);
         }
       case VerdictAction.markUsed:
-        if (!await showOwnerPinSheet(context, message: 'Marking a payment as used is an owner action.')) return;
+        if (!await showOwnerPinSheet(
+          context,
+          message: 'Marking a payment as used is an owner action.',
+        )) {
+          return;
+        }
         await _apply(await act.logTid.run(id), done: leave);
     }
   }

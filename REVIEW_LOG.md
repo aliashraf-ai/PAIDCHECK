@@ -222,3 +222,30 @@ Deferred / for Ali to confirm:
 - **Network**: `license_client.dart` has three bodies, now enforced by the architecture test: `{key, installId}` twice and `{deviceKey, installId}`.
 - **Tests**: new: `server/test/license.test.ts` free-check test; `DeviceKeyTest.kt`. Rewritten for the new rules (old behaviour no longer exists): `licensing_test.dart` gate test, `check_flow_test.dart` test 1 (and test 5 now calls `startEdit`), architecture network-boundary test. Totals: Dart 282, server 4, Kotlin unit tests green.
 - Consequences/notes for Ali: (1) until the Worker is deployed and `licenseServerUrl` is set, free users cannot start any check (Pro by key needs the server too); on a dev phone use a Pro key from a deployed dev Worker. (2) A check started and abandoned before the verdict has still used its free check. (3) `docs/data_safety.md` and `docs/privacy_policy.md` still say no data leaves the phone; they must be updated to declare the hashed device ID and install ID sent to the license server before release. (4) Factory reset changes ANDROID_ID and so gives a new five (accepted, PRD 13.8).
+
+---
+
+## Module 8: UI pass — DONE (not committed)
+
+**Was wrong**
+- `PaidCheckBridge` was one static class doing five jobs; UI, state and `core/allowlist.dart` called it directly.
+- Over-300-line files: onboarding_screens (890), home_screen (485), notification_simulator_screen (445), verdict_screen (420), check_flow_screen (337), settings_screen (315), design_gallery (385).
+- `openBatterySettings` was a stub that returned `true` and opened nothing, so "Open battery settings" in onboarding and Settings did nothing.
+- Onboarding copy said "nothing is uploaded" / "Uploads anything — it all stays on this phone", and the privacy docs still described the old no-server, Play Billing app. Both contradict the license server.
+
+**Changed**
+- Bridge split into `listener_port` (ListenerAccess, NativePolicy), `device_port` (DeviceInfo, PhoneSettings), `simulator_port`, plus the existing `inbox_port` and `host_port`, over one `channel.dart`. Providers live in `state/platform_providers.dart`; `loadWalletApps` takes a callback so `core/` no longer imports the bridge.
+- Splits: onboarding (6 files + a barrel), home (3), verdict (body, actions), simulator (presets, result card), check flow (support), settings (actions, dev tools, About), gallery demos. All now under ~300 lines (check_flow_screen is 301).
+- Settings: Privacy policy row, About row showing the app version, About screen (what goes online). The version comes from a new native `appVersion`, so no new Dart package.
+- Onboarding: native `openBatterySettings` now opens the battery-optimisation list (App info fallback); new `openAppInfo`; "Allow restricted settings" hint with an Open App info button on the notification-access page; Tecno, Infinix and itel have their own labels.
+- Docs: `docs/privacy_policy.md` and `docs/data_safety.md` rewritten to declare license key, install ID and hashed device ID going to the license server, and that payment data never leaves the phone.
+
+**Tests added (5)**: battery guide brands; restricted-settings hint; Settings rows and About; bridge/size structure; privacy docs match the client. Total now 294, analyze clean, debug APK builds.
+
+**Deferred**
+- Figma comparison: the Figma tools need a file key and only the file name ("PaidCheck — App UI v1") is in the repo. Not done.
+
+**Decisions for Ali to confirm**
+- `server/src/crypto.ts` says installs are stored only as HMACs, but `license.ts` and `free.ts` store the raw install ID. The docs follow the code. Hash it on the server, or keep and disclose (as now).
+- Play has no category for a license key; "Device or other IDs" is used in `docs/data_safety.md`.
+- The privacy-policy and source-code links in `AppLinks` are still empty, so those rows say "isn't published yet".

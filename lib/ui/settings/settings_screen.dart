@@ -5,18 +5,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/models/models.dart';
 import '../../state/providers.dart';
-import '../../bridge/paidcheck_channel.dart';
-import '../gallery/design_gallery.dart';
 import '../kit/kit.dart';
-import '../ledger/ledger_screen.dart';
-import '../simulator/notification_simulator_screen.dart';
-import '../onboarding/create_pin_screen.dart';
 import '../paywall/license_text.dart';
 import '../paywall/subscription_screen.dart';
 import '../verdict/owner_pin_sheet.dart';
+import 'about_screen.dart';
 import 'matching_rules_screen.dart';
 import 'privacy_data_screen.dart';
-import 'shop_name_dialog.dart';
+import 'settings_actions.dart';
+import 'settings_dev_tools.dart';
 import 'wallet_apps_screen.dart';
 
 /// Settings (S1). Anything that changes matching, wallet apps or the PIN
@@ -24,11 +21,7 @@ import 'wallet_apps_screen.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _gated(
-    BuildContext context,
-    String message,
-    WidgetBuilder page,
-  ) async {
+  Future<void> _gated(BuildContext context, String message, WidgetBuilder page) async {
     final ok = await showOwnerPinSheet(context, message: message);
     if (ok && context.mounted) {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: page));
@@ -41,23 +34,27 @@ class SettingsScreen extends ConsumerWidget {
     final plan = ref.watch(planProvider).asData?.value;
     final health = ref.watch(listenerHealthProvider).asData?.value ?? ListenerHealth.off;
     final batteryTodo = ref.watch(batteryOptimisedProvider).asData?.value ?? true;
+    final version = ref.watch(appVersionProvider).asData?.value ?? '';
     final apps = ref.watch(walletAppsProvider).asData?.value ?? const [];
-    final enabledCount =
-        apps.where((a) => a.installed && s.enabledPackages.contains(a.package)).length;
+    final enabledCount = apps
+        .where((a) => a.installed && s.enabledPackages.contains(a.package))
+        .length;
 
     const chevron = Icon(LucideIcons.chevronRight, size: 18, color: AppColors.textTertiary);
     Widget value(String text) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(text, style: AppText.small.copyWith(color: AppColors.textSecondary)),
-            const SizedBox(width: 6),
-            chevron,
-          ],
-        );
-    Widget chip(Widget c) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [c, const SizedBox(width: 6), chevron],
-        );
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(text, style: AppText.small.copyWith(color: AppColors.textSecondary)),
+        const SizedBox(width: 6),
+        chevron,
+      ],
+    );
+    Widget chip(Widget c) =>
+        Row(mainAxisSize: MainAxisSize.min, children: [c, const SizedBox(width: 6), chevron]);
+    void push(Widget page) =>
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    const matchingMessage = 'Changing matching rules is an owner action.';
+    void matching() => _gated(context, matchingMessage, (_) => const MatchingRulesScreen());
 
     final since = s.ledgerStartAt > 0 ? ' · since ${formatShortDate(s.ledgerStartAt)}' : '';
 
@@ -66,7 +63,7 @@ class SettingsScreen extends ConsumerWidget {
       largeTitle: true,
       children: [
         AppCard(
-          onTap: () => _editShopName(context, ref, s.shopName),
+          onTap: () => editShopName(context, ref, s.shopName),
           child: Row(
             children: [
               Container(
@@ -83,7 +80,12 @@ class SettingsScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(s.shopName, style: AppText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      s.shopName,
+                      style: AppText.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     Text(
                       'Business phone$since',
                       style: AppText.small.copyWith(color: AppColors.textSecondary),
@@ -110,20 +112,17 @@ class SettingsScreen extends ConsumerWidget {
             ListRow(
               title: 'Value limit',
               trailing: value(formatRs(s.ceilingPaisa)),
-              onTap: () => _gated(context, 'Changing matching rules is an owner action.',
-                  (_) => const MatchingRulesScreen()),
+              onTap: matching,
             ),
             ListRow(
               title: 'Match window',
               trailing: value('${s.matchWindowMinutes} min'),
-              onTap: () => _gated(context, 'Changing matching rules is an owner action.',
-                  (_) => const MatchingRulesScreen()),
+              onTap: matching,
             ),
             ListRow(
               title: 'Too old to check after',
               trailing: value('${s.lookbackDays} days'),
-              onTap: () => _gated(context, 'Changing matching rules is an owner action.',
-                  (_) => const MatchingRulesScreen()),
+              onTap: matching,
             ),
           ],
         ),
@@ -133,42 +132,49 @@ class SettingsScreen extends ConsumerWidget {
             ListRow(
               title: 'Wallet apps',
               trailing: value('$enabledCount on'),
-              onTap: () => _gated(context, 'Changing wallet apps is an owner action.',
-                  (_) => const WalletAppsScreen()),
+              onTap: () => _gated(
+                context,
+                'Changing wallet apps is an owner action.',
+                (_) => const WalletAppsScreen(),
+              ),
             ),
             ListRow(
               title: 'Notification access',
-              trailing: chip(health.enabled
-                  ? const StatusChip(
-                      label: 'On',
-                      color: AppColors.verified,
-                      tint: AppColors.verifiedTint,
-                    )
-                  : const StatusChip(
-                      label: 'Off',
-                      color: AppColors.none,
-                      tint: AppColors.noneTint,
-                    )),
+              trailing: chip(
+                health.enabled
+                    ? const StatusChip(
+                        label: 'On',
+                        color: AppColors.verified,
+                        tint: AppColors.verifiedTint,
+                      )
+                    : const StatusChip(
+                        label: 'Off',
+                        color: AppColors.none,
+                        tint: AppColors.noneTint,
+                      ),
+              ),
               onTap: () async {
-                await PaidCheckBridge.openListenerSettings();
+                await ref.read(listenerAccessProvider).openSettings();
                 ref.invalidate(listenerHealthProvider);
               },
             ),
             ListRow(
               title: 'Battery setup',
-              trailing: chip(batteryTodo
-                  ? const StatusChip(
-                      label: 'To do',
-                      color: AppColors.multiple,
-                      tint: AppColors.multipleTint,
-                    )
-                  : const StatusChip(
-                      label: 'Done',
-                      color: AppColors.verified,
-                      tint: AppColors.verifiedTint,
-                    )),
+              trailing: chip(
+                batteryTodo
+                    ? const StatusChip(
+                        label: 'To do',
+                        color: AppColors.multiple,
+                        tint: AppColors.multipleTint,
+                      )
+                    : const StatusChip(
+                        label: 'Done',
+                        color: AppColors.verified,
+                        tint: AppColors.verifiedTint,
+                      ),
+              ),
               onTap: () async {
-                await PaidCheckBridge.openBatterySettings();
+                await ref.read(phoneSettingsProvider).openBatterySettings();
                 ref.invalidate(batteryOptimisedProvider);
               },
             ),
@@ -180,136 +186,39 @@ class SettingsScreen extends ConsumerWidget {
             ListRow(
               title: 'Owner PIN',
               trailing: value('Change'),
-              onTap: () => _changePin(context, ref),
+              onTap: () => changeOwnerPin(context, ref),
             ),
             ListRow(
               title: 'Language',
               trailing: value(s.language == 'ur' ? 'اردو' : 'English'),
-              onTap: () => _pickLanguage(context, ref, s.language),
+              onTap: () => pickLanguage(context, ref, s.language),
             ),
             ListRow(
               title: 'License',
               subtitle: describeLicense(plan).detail,
               trailing: value(describeLicense(plan).label),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const SubscriptionScreen(),
-              )),
+              onTap: () => push(const SubscriptionScreen()),
             ),
             ListRow(
               title: 'Privacy & data',
               trailing: chevron,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const PrivacyDataScreen(),
-              )),
+              onTap: () => push(const PrivacyDataScreen()),
+            ),
+            ListRow(
+              title: 'Privacy policy',
+              trailing: chevron,
+              onTap: () => openPrivacyPolicy(context),
+            ),
+            ListRow(
+              title: 'About',
+              trailing: value(version.isEmpty ? 'PaidCheck' : version),
+              onTap: () => push(const AboutScreen()),
             ),
           ],
         ),
-        if (kDebugMode) ...[
-          const GroupLabel('Developer tools (debug build only)'),
-          ListGroup(
-            children: [
-              ListRow(
-                title: 'Design gallery',
-                subtitle: 'Every Figma frame with sample data',
-                trailing: chevron,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const DesignGallery(),
-                )),
-              ),
-              ListRow(
-                title: 'Notification simulator',
-                subtitle: 'Post test payment notifications',
-                trailing: chevron,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const NotificationSimulatorScreen(),
-                )),
-              ),
-              ListRow(
-                title: 'Raw ledger',
-                subtitle: 'Unstyled ledger inspector',
-                trailing: chevron,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const LedgerScreen(),
-                )),
-              ),
-            ],
-          ),
-        ],
+        if (kDebugMode) const DeveloperToolsGroup(),
         const SizedBox(height: 16),
       ],
     );
-  }
-
-  Future<void> _changePin(BuildContext context, WidgetRef ref) async {
-    final ok = await showOwnerPinSheet(
-      context,
-      message: 'Enter your current PIN to set a new one.',
-    );
-    if (!ok || !context.mounted) return;
-    final pin = ref.read(pinServiceProvider);
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (ctx) => CreatePinScreen(
-        onBack: () => Navigator.of(ctx).pop(),
-        onCreated: (newPin) async {
-          await pin.setPin(newPin);
-          if (ctx.mounted) {
-            Navigator.of(ctx).pop();
-            ScaffoldMessenger.of(ctx).showSnackBar(
-              const SnackBar(content: Text('Owner PIN changed')),
-            );
-          }
-        },
-      ),
-    ));
-  }
-
-  Future<void> _editShopName(BuildContext context, WidgetRef ref, String current) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => ShopNameDialog(current: current),
-    );
-    if (name != null && name.trim().isNotEmpty) {
-      await ref.read(settingsProvider.notifier).setShopName(name);
-    }
-  }
-
-  Future<void> _pickLanguage(BuildContext context, WidgetRef ref, String current) async {
-    final code = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Language', style: AppText.h2),
-              const SizedBox(height: 4),
-              Text(
-                'Urdu covers the verdict screens, the Pro page and the free-checks message.',
-                style: AppText.small.copyWith(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 16),
-              RadioCard(
-                selected: current == 'en',
-                title: 'English',
-                onTap: () => Navigator.pop(ctx, 'en'),
-              ),
-              const SizedBox(height: 10),
-              RadioCard(
-                selected: current == 'ur',
-                title: 'اردو',
-                onTap: () => Navigator.pop(ctx, 'ur'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (code != null) await ref.read(settingsProvider.notifier).setLanguage(code);
   }
 }

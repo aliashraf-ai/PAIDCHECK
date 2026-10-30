@@ -4,25 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/providers.dart';
-import '../../bridge/paidcheck_channel.dart';
 import '../../core/allowlist.dart';
 import '../../core/time.dart';
 import 'create_pin_screen.dart';
 import 'onboarding_screens.dart';
 
-enum _Step {
-  splash,
-  welcome,
-  how,
-  who,
-  disclosure,
-  access,
-  wallets,
-  battery,
-  business,
-  pin,
-  done,
-}
+enum _Step { splash, welcome, how, who, disclosure, access, wallets, battery, business, pin, done }
 
 /// First-run flow (§10.2 item 1): linear, one time, back goes one step.
 ///
@@ -38,15 +25,13 @@ class OnboardingFlow extends ConsumerStatefulWidget {
   ConsumerState<OnboardingFlow> createState() => _OnboardingFlowState();
 }
 
-class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
-    with WidgetsBindingObserver {
+class _OnboardingFlowState extends ConsumerState<OnboardingFlow> with WidgetsBindingObserver {
   late _Step _step = widget.showSplash ? _Step.splash : _Step.welcome;
   bool _forward = true;
 
   Set<String>? _selectedApps;
   List<bool> _battery = [false, false, false];
   List<bool> _business = [false, false, false];
-  String _manufacturer = '';
   Timer? _splashTimer;
   int _finishedAt = const SystemClock().nowMillis();
 
@@ -59,9 +44,6 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
         if (mounted && _step == _Step.splash) _go(_Step.welcome);
       });
     }
-    PaidCheckBridge.getManufacturer().then((m) {
-      if (mounted) setState(() => _manufacturer = m);
-    }).catchError((_) {});
   }
 
   @override
@@ -107,8 +89,8 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
   Widget build(BuildContext context) {
     final apps = ref.watch(walletAppsProvider).asData?.value ?? const [];
     final health = ref.watch(listenerHealthProvider).asData?.value ?? ListenerHealth.off;
-    final selected =
-        _selectedApps ?? apps.where((a) => a.installed).map((a) => a.package).toSet();
+    final manufacturer = ref.watch(manufacturerProvider).asData?.value ?? '';
+    final selected = _selectedApps ?? apps.where((a) => a.installed).map((a) => a.package).toSet();
 
     final page = switch (_step) {
       _Step.splash => const SplashScreen(),
@@ -117,59 +99,60 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
       _Step.who => WhoBuiltScreen(onBack: _back, onNext: () => _go(_Step.disclosure)),
       _Step.disclosure => DisclosureScreen(onBack: _back, onAgree: _agree),
       _Step.access => NotificationAccessScreen(
-          enabled: health.enabled,
-          onBack: _back,
-          onOpenSettings: () => PaidCheckBridge.openListenerSettings(),
-          onContinue: () => _go(_Step.wallets),
-        ),
+        enabled: health.enabled,
+        onBack: _back,
+        onOpenSettings: () => ref.read(listenerAccessProvider).openSettings(),
+        onOpenAppInfo: () => ref.read(phoneSettingsProvider).openAppInfo(),
+        onContinue: () => _go(_Step.wallets),
+      ),
       _Step.wallets => ChooseWalletAppsScreen(
-          apps: apps,
-          selected: selected,
-          onBack: _back,
-          onToggle: (pkg, on) => setState(() {
-            final next = {...selected};
-            on ? next.add(pkg) : next.remove(pkg);
-            _selectedApps = next;
-          }),
-          onContinue: () => _go(_Step.battery),
-        ),
+        apps: apps,
+        selected: selected,
+        onBack: _back,
+        onToggle: (pkg, on) => setState(() {
+          final next = {...selected};
+          on ? next.add(pkg) : next.remove(pkg);
+          _selectedApps = next;
+        }),
+        onContinue: () => _go(_Step.battery),
+      ),
       _Step.battery => BatteryScreen(
-          guide: BatteryGuide.forManufacturer(_manufacturer),
-          detected: _manufacturer.isNotEmpty && _manufacturer != 'unknown',
-          done: _battery,
-          onBack: _back,
-          onToggle: (i) => setState(() {
-            _battery = [..._battery]..[i] = !_battery[i];
-          }),
-          onOpenSettings: () => PaidCheckBridge.openBatterySettings(),
-          onContinue: () => _go(_Step.business),
-        ),
+        guide: BatteryGuide.forManufacturer(manufacturer),
+        detected: manufacturer.isNotEmpty && manufacturer != 'unknown',
+        done: _battery,
+        onBack: _back,
+        onToggle: (i) => setState(() {
+          _battery = [..._battery]..[i] = !_battery[i];
+        }),
+        onOpenSettings: () => ref.read(phoneSettingsProvider).openBatterySettings(),
+        onContinue: () => _go(_Step.business),
+      ),
       _Step.business => BusinessPhoneScreen(
-          checked: _business,
-          onBack: _back,
-          onToggle: (i) => setState(() {
-            _business = [..._business]..[i] = !_business[i];
-          }),
-          onContinue: () => _go(_Step.pin),
-        ),
+        checked: _business,
+        onBack: _back,
+        onToggle: (i) => setState(() {
+          _business = [..._business]..[i] = !_business[i];
+        }),
+        onContinue: () => _go(_Step.pin),
+      ),
       _Step.pin => CreatePinScreen(
-          onBack: _back,
-          onCreated: (pin) async {
-            await ref.read(pinServiceProvider).setPin(pin);
-            if (mounted) {
-              _finishedAt = const SystemClock().nowMillis();
-              _go(_Step.done);
-            }
-          },
-        ),
+        onBack: _back,
+        onCreated: (pin) async {
+          await ref.read(pinServiceProvider).setPin(pin);
+          if (mounted) {
+            _finishedAt = const SystemClock().nowMillis();
+            _go(_Step.done);
+          }
+        },
+      ),
       _Step.done => AllSetScreen(
-          listening: health.enabled,
-          walletApps: selected.length,
-          batteryDone: _battery.where((d) => d).length,
-          batteryTotal: _battery.length,
-          startedAt: _finishedAt,
-          onFinish: _finish,
-        ),
+        listening: health.enabled,
+        walletApps: selected.length,
+        batteryDone: _battery.where((d) => d).length,
+        batteryTotal: _battery.length,
+        startedAt: _finishedAt,
+        onFinish: _finish,
+      ),
     };
 
     return PopScope(

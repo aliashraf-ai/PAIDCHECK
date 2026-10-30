@@ -4,7 +4,7 @@ library;
 
 import 'dart:async';
 
-import 'paidcheck_channel.dart';
+import 'channel.dart';
 
 abstract interface class InboxPort {
   /// Parsed notifications waiting in `pc_inbox.db`, oldest first. Each map has
@@ -25,11 +25,17 @@ class ChannelInboxPort implements InboxPort {
   const ChannelInboxPort();
 
   @override
-  Future<List<Map<String, dynamic>>> drain() => PaidCheckBridge.drainInbox();
+  Future<List<Map<String, dynamic>>> drain() async {
+    final result = await bridgeMethods.invokeMethod<List<dynamic>>('drainInbox');
+    if (result == null) return [];
+    return result.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+  }
 
   @override
-  Future<void> ack(List<int> ids) => PaidCheckBridge.ackInbox(ids);
+  Future<void> ack(List<int> ids) async {
+    await bridgeMethods.invokeMethod<void>('ackInbox', ids);
+  }
 
   @override
-  Stream<void> get updates => PaidCheckBridge.inboxUpdates;
+  Stream<void> get updates => inboxEvents.receiveBroadcastStream();
 }
