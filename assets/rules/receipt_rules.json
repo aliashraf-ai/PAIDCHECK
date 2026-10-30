@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "common_labels": {
+    "tid_labels": ["TID", "Trx ID", "Txn ID", "Transaction ID", "Ref", "Reference No", "Raast ID"],
+    "payer_name_labels": ["From", "Sender", "Received from", "Sent by", "Name"]
+  },
   "networks": {
     "jazzcash": {
       "detection_keywords": ["JazzCash", "Jazz Cash"],

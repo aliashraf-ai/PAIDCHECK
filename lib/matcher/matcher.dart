@@ -18,10 +18,11 @@ import '../core/names.dart';
 /// count the check's own image hash or used receipt against itself. It is
 /// what makes "claimed by a *different* check" (§9.3 step B.4) decidable.
 ///
-/// [gaps] are periods when notification tracking was down. A receipt whose
-/// time (± the match window) touches one cannot be "No payment found": the
-/// payment may have been missed, so it becomes Predates Ledger, verify
-/// manually (only after steps A to C found nothing).
+/// [gaps] are periods when notification tracking was down. A receipt with a
+/// known time that (± the match window) touches one cannot be "No payment
+/// found": the payment may have been missed, so it becomes Predates Ledger,
+/// verify manually (only after steps A to C found nothing). A receipt with no
+/// time is never judged against gaps.
 Verdict match({
   required ReceiptFields receipt,
   required String imageSha256,
@@ -198,12 +199,14 @@ Verdict _noMatch(
   if (t != null && (t < ledgerStartAt || t < now - settings.lookbackMs)) {
     return const Verdict(code: VerdictCode.predatesLedger);
   }
-  // Same span the composite rule searched (§9.3 C.6); without a receipt time,
-  // the last `window` up to now.
-  final from = (t ?? now) - settings.windowMs;
-  final to = t == null ? now : t + settings.windowMs;
-  if (gaps.any((g) => g.overlaps(from, to))) {
-    return const Verdict(code: VerdictCode.predatesLedger, reason: VerdictReason.trackingGap);
+  // Only a known receipt time can fall in a gap; without one there is nothing
+  // to say the payment was missed, so it is plainly "No payment found".
+  if (t != null) {
+    final from = t - settings.windowMs;
+    final to = t + settings.windowMs;
+    if (gaps.any((g) => g.overlaps(from, to))) {
+      return const Verdict(code: VerdictCode.predatesLedger, reason: VerdictReason.trackingGap);
+    }
   }
   return const Verdict(code: VerdictCode.noPaymentFound);
 }

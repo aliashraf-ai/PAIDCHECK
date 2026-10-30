@@ -50,7 +50,8 @@ class _Seed {
   final String sha;
   final bool tidUnclear;
   final int? parent;
-  const _Seed(this.fields, this.sha, {this.tidUnclear = false, this.parent});
+  final String? debugText;
+  const _Seed(this.fields, this.sha, {this.tidUnclear = false, this.parent, this.debugText});
 }
 
 class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
@@ -115,7 +116,12 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
           return _submit(CheckInput(fields: ex.fields, imageSha256: reading.imageSha256));
         }
         setState(() {
-          _seed = _Seed(ex.fields, reading.imageSha256, tidUnclear: ex.tidUnclear);
+          _seed = _Seed(
+            ex.fields,
+            reading.imageSha256,
+            tidUnclear: ex.tidUnclear,
+            debugText: reading.debugText,
+          );
           _phase = _Phase.review;
         });
     }
@@ -281,6 +287,7 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
           initialName: seed.fields.payerName == null ? null : displayName(seed.fields.payerName),
           network: seed.fields.network == null ? null : networkLabel(seed.fields.network!.id),
           tidUnclear: seed.tidUnclear,
+          debugText: seed.debugText,
           onBack: seed.parent != null && _outcome != null
               ? () => setState(() => _phase = _Phase.verdict)
               : widget.onFinish,

@@ -146,4 +146,85 @@ void main() {
     expect(_rules.forNetwork(PaymentNetwork.jazzcash)!.tidLabels, contains('Transaction ID'));
     expect(_rules.forNetwork(PaymentNetwork.unknown), isNull);
   });
+
+  test('6 · common TID and sender labels are accepted on any network, same line or next line', () {
+    for (final label in ['TID', 'Trx ID', 'Txn ID', 'Transaction ID', 'Ref', 'Reference No', 'Raast ID']) {
+      expect(extractor().extractText('Rs 100\n$label: ABC123456789').fields.tid, 'ABC123456789', reason: label);
+      expect(extractor().extractText('Rs 100\n$label\nabc123456789').fields.tid, 'ABC123456789', reason: '$label (next line)');
+    }
+    for (final label in ['From', 'Sender', 'Received from', 'Sent by', 'Name']) {
+      expect(extractor().extractText('Rs 100\n$label: Ahmed Khan').fields.payerName, normaliseName('Ahmed Khan'), reason: label);
+    }
+    // Every network keeps the common labels after its own.
+    expect(_rules.forNetwork(PaymentNetwork.jazzcash)!.tidLabels, containsAll(['Transaction ID', 'Raast ID']));
+  });
+
+  test('7 · a bare name line near the amount is used only when it is the single clear candidate', () {
+    // The exact screenshot text: amount, TID line, then the name.
+    final out = extractor().extractText('Rs 1,500.00\nTID: ABC123456789\nAhmed Khan');
+    expect(out.fields.amountPaisa, 150000);
+    expect(out.fields.tid, 'ABC123456789');
+    expect(out.fields.payerName, normaliseName('Ahmed Khan'));
+    expect(out.fastPath, isTrue);
+
+    // A label always wins over a bare line.
+    expect(extractor().extractText('Rs 1,500.00\nFrom: Sara Ali\nAhmed Khan').fields.payerName, normaliseName('Sara Ali'));
+
+    // Two different candidates: nothing is guessed, and it is flagged.
+    final two = extractor().extractText('Ahmed Khan\nRs 1,500.00\nSara Ali');
+    expect(two.fields.payerName, isNull);
+    expect(two.ambiguous, contains(ReceiptField.payerName));
+
+    // Headings, labels, network names, single words, digits and far-away lines are not names.
+    for (final text in [
+      'Rs 1,500.00\nTransaction Successful',
+      'Rs 1,500.00\nPayment Received',
+      'JazzCash\nRs 1,500.00',
+      'Rs 1,500.00\nAhmed',
+      'Rs 1,500.00\nAhmed Khan 0300',
+      'Rs 1,500.00\n12:30\n12/10/2026\n10:00 AM\nAhmed Khan',
+      'Ahmed Khan\nBalance: Rs 1,500.00',
+    ]) {
+      expect(extractor().extractText(text).fields.payerName, isNull, reason: text);
+    }
+  });
+
+  test('9 · a sender name stops at the first digit, currency word or TID label, and never takes a next line that shows an amount', () {
+    String? nameOf(String text) => extractor().extractText(text).fields.payerName;
+    final ahmed = normaliseName('Ahmed Khan');
+
+    expect(nameOf('Payment received from Ahmed Khan Rs 1,500.00'), ahmed);
+    expect(nameOf('Sent by Ahmed Khan Rs 1,500'), ahmed);
+    expect(nameOf('Name: Ahmed Khan PKR 1500'), ahmed);
+    expect(nameOf('From: Ahmed Khan (03001234567)'), ahmed);
+    expect(nameOf('From: Ahmed Khan TID ABC123456789'), ahmed);
+    expect(nameOf('From: Ahmed Khan ABC123456789'), ahmed);
+    expect(nameOf('Rs 1,500.00\nSender: Ahmed Khan\nTID: ABC123456789'), ahmed);
+
+    // A label whose next line is the amount gives no name from that line.
+    expect(nameOf('From\nRs 1,500.00'), isNull);
+    expect(nameOf('Sender\nPKR 1,500'), isNull);
+    expect(nameOf('From\n1,500.00'), isNull);
+    // ...and a value that is only an amount or an ID is empty, not a name.
+    expect(nameOf('From: Rs 1,500.00'), isNull);
+    expect(nameOf('From: ABC123456789'), isNull);
+    // The bare-name fallback still finds a clear name line near the amount.
+    expect(nameOf('From Rs 1,500.00\nAhmed Khan'), ahmed);
+    // No amount or ID text ever ends up inside a name.
+    for (final t in ['Received from Ahmed Khan Rs 1,500.00', 'Name: Ahmed Khan 03001234567', 'Sent by Ahmed Khan PKR 5']) {
+      expect(nameOf(t), isNot(matches(RegExp(r'\d|\brs\b|\bpkr\b'))), reason: t);
+    }
+  });
+
+  test('8 · raw OCR text is carried only when the reader is built with captureDebugText', () async {
+    final bytes = Uint8List.fromList(utf8.encode('abc'));
+    final ocr = _FakeOcr(['Rs 1,500.00', 'TID: ABC123456789']);
+
+    final release = await ScreenshotReader(ocr: ocr, extractor: extractor()).read(bytes);
+    expect(release.debugText, isNull);
+
+    final debug = await ScreenshotReader(ocr: ocr, extractor: extractor(), captureDebugText: true).read(bytes);
+    expect(debug.debugText, 'Rs 1,500.00\nTID: ABC123456789');
+    expect(debug.toString(), isNot(contains('1,500')));
+  });
 }

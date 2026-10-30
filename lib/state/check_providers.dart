@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../actions/action_context.dart';
@@ -40,7 +41,11 @@ final checkActionsProvider = Provider<CheckActions>((ref) => CheckActions(Action
 final checkFlowProvider = FutureProvider<CheckFlow>((ref) async {
   final rules = await loadReceiptRules();
   return CheckFlow(
-    reader: ScreenshotReader(ocr: const MlKitOcrEngine(), extractor: ReceiptExtractor(rules)),
+    reader: ScreenshotReader(
+      ocr: const MlKitOcrEngine(),
+      extractor: ReceiptExtractor(rules),
+      captureDebugText: kDebugMode,
+    ),
     gate: ref.watch(planGateProvider),
     evaluator: ref.watch(checkEvaluatorProvider),
     ledger: ref.watch(ledgerRepositoryProvider),

@@ -4,6 +4,7 @@ library;
 import 'package:drift/drift.dart';
 
 import '../models/models.dart';
+import '../tracking.dart';
 import 'database.dart';
 
 /// drift implementation of [TrackingGapRepository].
@@ -17,10 +18,10 @@ class DriftTrackingGapRepository implements TrackingGapRepository {
   TrackingGap _gap(TrackingGapRow r) => TrackingGap(id: r.id, startAt: r.startAt, endAt: r.endAt);
 
   @override
-  Future<List<TrackingGap>> all() async =>
-      (await (_db.select(_db.trackingGaps)..orderBy([(t) => OrderingTerm.asc(t.startAt)])).get())
-          .map(_gap)
-          .toList();
+  Future<List<TrackingGap>> all() async => meaningfulGaps(
+        (await (_db.select(_db.trackingGaps)..orderBy([(t) => OrderingTerm.asc(t.startAt)])).get())
+            .map(_gap),
+      );
 
   @override
   Future<TrackingGap?> open() async {
@@ -43,9 +44,16 @@ class DriftTrackingGapRepository implements TrackingGapRepository {
           .write(TrackingGapsCompanion(endAt: Value(endAt)));
 
   @override
-  Future<void> addClosed(int startAt, int endAt) => _db
-      .into(_db.trackingGaps)
-      .insert(TrackingGapsCompanion.insert(startAt: startAt, endAt: Value(endAt)));
+  Future<void> addClosed(int startAt, int endAt) => _db.transaction(() async {
+        final same = await (_db.select(_db.trackingGaps)
+              ..where((t) => t.startAt.equals(startAt) & t.endAt.equals(endAt))
+              ..limit(1))
+            .getSingleOrNull();
+        if (same != null) return; // concurrent checks must not log the same gap twice
+        await _db
+            .into(_db.trackingGaps)
+            .insert(TrackingGapsCompanion.insert(startAt: startAt, endAt: Value(endAt)));
+      });
 
   @override
   Future<int> lastHealthyAt() async {

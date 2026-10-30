@@ -16,6 +16,7 @@ import '../paywall/subscription_screen.dart';
 import '../verdict/owner_pin_sheet.dart';
 import 'matching_rules_screen.dart';
 import 'privacy_data_screen.dart';
+import 'shop_name_dialog.dart';
 import 'wallet_apps_screen.dart';
 
 /// Settings (S1). Anything that changes matching, wallet apps or the PIN
@@ -263,29 +264,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _editShopName(BuildContext context, WidgetRef ref, String current) async {
-    final c = TextEditingController(text: current);
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text('Shop name', style: AppText.h2),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          style: AppText.bodyMedium,
-          decoration: const InputDecoration(hintText: 'e.g. Sweet Crumbs'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, c.text),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (_) => ShopNameDialog(current: current),
     );
-    c.dispose();
     if (name != null && name.trim().isNotEmpty) {
       await ref.read(settingsProvider.notifier).setShopName(name);
     }

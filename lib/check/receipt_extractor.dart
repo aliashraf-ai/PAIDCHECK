@@ -87,10 +87,21 @@ class ReceiptExtractor {
     };
     if (amounts.length > 1) ambiguous.add(ReceiptField.amount);
 
-    final name = one(ReceiptField.payerName, {
-      for (final v in reader.valuesAfter(labels.payerName))
-        if (RegExp(r'[A-Za-z]').hasMatch(v)) normaliseName(v)!,
-    });
+    // A name value stops at the first digit, currency word or TID label, and a
+    // label's next line is never taken if it shows an amount.
+    final labelled = {
+      for (final v in reader.valuesAfter(labels.payerName, nextLineOk: (l) => !reader.showsAmount(l)))
+        if (reader.nameIn(v) case final n?) normaliseName(n)!,
+    };
+    // Only when no label gave a name: a bare name line next to the amount.
+    final name = one(
+      ReceiptField.payerName,
+      labelled.isNotEmpty
+          ? labelled
+          : reader.bareNamesNearAmount([
+              for (final r in _rules.networks) ...r.detectionKeywords,
+            ]),
+    );
 
     final digits = one(ReceiptField.payerDigits, {
       for (final v in reader.valuesAfter(labels.payerDigits)) ..._digitsIn(v),
@@ -197,10 +208,74 @@ class _Reader {
         caseSensitive: false,
       ).firstMatch(line);
 
+  static final _currency = RegExp(r'(?<![A-Za-z])(?:rs|pkr|rupees?|₨)\.?(?![A-Za-z])', caseSensitive: false);
+
+  /// A digit or a currency word: this line carries an amount (or an ID).
+  bool showsAmount(String line) => RegExp(r'\d').hasMatch(line) || _currency.hasMatch(line);
+
+  /// The person's name at the start of [value]: cut before the first token
+  /// holding a digit, the first currency word, or a TID label. Null if no
+  /// letters are left.
+  String? nameIn(String value) {
+    var cut = value.length;
+    for (final m in RegExp(r'\S+').allMatches(value)) {
+      if (RegExp(r'\d').hasMatch(m.group(0)!)) {
+        cut = m.start;
+        break;
+      }
+    }
+    final cur = _currency.firstMatch(value);
+    if (cur != null && cur.start < cut) cut = cur.start;
+    for (final label in labels.tid) {
+      final m = _labelMatch(value, label);
+      if (m != null && m.start < cut) cut = m.start;
+    }
+    final name = value.substring(0, cut).replaceFirst(RegExp(r'[\s:\-–,(\[]+$'), '').trim();
+    return RegExp(r'[A-Za-z]').hasMatch(name) ? name : null;
+  }
+
+  /// Words that mean a line is a heading or a label, not a person.
+  static const _notNameWords = {
+    'successful', 'success', 'transaction', 'transfer', 'payment', 'received', 'sent', 'amount',
+    'rupees', 'date', 'time', 'completed', 'confirmed', 'status', 'details', 'paid', 'account',
+    'mobile', 'wallet', 'bank', 'money', 'receipt', 'share', 'done', 'thank', 'you', 'to',
+  };
+
+  static final _nameShape = RegExp(r"^[A-Z][A-Za-z'.\-]+(?: [A-Z][A-Za-z'.\-]+){1,3}$");
+
+  /// Standalone person-name lines within two lines of a line showing the
+  /// amount: letters only, two to four capitalised words, and nothing that is
+  /// a label, a network name or a common receipt word. More than one different
+  /// answer means the caller drops it rather than guessing.
+  Set<String> bareNamesNearAmount(List<String> networkKeywords) {
+    bool isName(String line) {
+      if (!_nameShape.hasMatch(line) || isIgnored(line)) return false;
+      if (labels.all.any((l) => _labelMatch(line, l) != null)) return false;
+      final lower = line.toLowerCase();
+      if (networkKeywords.any((k) => lower.contains(k.toLowerCase()))) return false;
+      return !lower.split(' ').any(_notNameWords.contains);
+    }
+
+    final found = <String>{};
+    for (var i = 0; i < lines.length; i++) {
+      final l = lines[i];
+      final isAmountLine = !isIgnored(l) &&
+          RegExp(r'\d').hasMatch(l) &&
+          labels.amount.any((label) => _labelMatch(l, label) != null);
+      if (!isAmountLine) continue;
+      for (var j = i - 2; j <= i + 2; j++) {
+        if (j == i || j < 0 || j >= lines.length || !isName(lines[j])) continue;
+        final n = normaliseName(lines[j]);
+        if (n != null) found.add(n);
+      }
+    }
+    return found;
+  }
+
   /// Text following any of [wanted] labels: the rest of the line, or the
   /// next line when the label ends its line and that line is not itself a
   /// label line. Lines mentioning a balance are skipped entirely.
-  Iterable<String> valuesAfter(List<String> wanted) sync* {
+  Iterable<String> valuesAfter(List<String> wanted, {bool Function(String)? nextLineOk}) sync* {
     for (var i = 0; i < lines.length; i++) {
       if (isIgnored(lines[i])) continue;
       for (final label in wanted) {
@@ -211,7 +286,8 @@ class _Reader {
           yield rest;
         } else if (i + 1 < lines.length &&
             !_isLabelLine(lines[i + 1]) &&
-            !isIgnored(lines[i + 1])) {
+            !isIgnored(lines[i + 1]) &&
+            (nextLineOk?.call(lines[i + 1]) ?? true)) {
           yield lines[i + 1];
         }
       }

@@ -50,6 +50,7 @@ class TrackingMonitor {
   final Clock _clock;
   final Future<int> Function() _ledgerStartAt;
   final Duration _wait;
+  bool _firstCheck = true;
 
   TrackingMonitor({
     required this._probe,
@@ -66,8 +67,13 @@ class TrackingMonitor {
       await Future<void>.delayed(_wait);
       s = await _probe.read();
     }
+    // The first probe after launch can catch the service before it has bound.
+    // Access on but not bound then is not logged as a gap; the next check is,
+    // and a real outage still starts at the last proof of life, not at "now".
+    final startup = _firstCheck;
+    _firstCheck = false;
     try {
-      await _record(s);
+      if (!(startup && s.accessOn && !s.connected)) await _record(s);
     } catch (_) {
       // Bookkeeping must never hide the listener's state from the user.
     }

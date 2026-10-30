@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/providers.dart';
 import '../../bridge/paidcheck_channel.dart';
+import '../../core/allowlist.dart';
 import '../../core/time.dart';
 import 'create_pin_screen.dart';
 import 'onboarding_screens.dart';
@@ -97,10 +98,8 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
 
   Future<void> _finish() async {
     final apps = ref.read(walletAppsProvider).asData?.value ?? const [];
-    final chosen = (_selectedApps ?? apps.where((a) => a.installed).map((a) => a.package).toSet())
-        .toList();
     final notifier = ref.read(settingsProvider.notifier);
-    await notifier.setEnabledPackages(chosen);
+    await notifier.setEnabledPackages(packagesToEnable(apps, chosen: _selectedApps));
     await notifier.completeOnboarding();
   }
 

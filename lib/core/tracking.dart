@@ -55,6 +55,20 @@ class RecordClosedGap extends GapAction {
   const RecordClosedGap(this.startAt, this.endAt);
 }
 
+/// A closed gap shorter than this is a blip (a rebind, a restart), not a
+/// period when payments could have been missed.
+const minGapMs = Span.minute;
+
+/// The gaps worth acting on: closed ones under [minGapMs] dropped, identical
+/// start/end duplicates collapsed. An open gap always stays.
+List<TrackingGap> meaningfulGaps(Iterable<TrackingGap> gaps) {
+  final seen = <(int, int?)>{};
+  return [
+    for (final g in gaps)
+      if ((g.endAt == null || g.endAt! - g.startAt >= minGapMs) && seen.add((g.startAt, g.endAt))) g,
+  ];
+}
+
 /// Decides what to do with the gap records, given the listener [snapshot].
 ///
 /// - Not working and no open gap: open one. It starts when the listener
@@ -87,7 +101,9 @@ GapAction planGapUpdate({
   final wentDownUnseen = s.lastDisconnectedAt > 0 &&
       s.lastConnectedAt > s.lastDisconnectedAt &&
       s.lastDisconnectedAt > lastHealthyAt;
-  return wentDownUnseen ? RecordClosedGap(s.lastDisconnectedAt, s.lastConnectedAt) : const NoGapChange();
+  return wentDownUnseen && s.lastConnectedAt - s.lastDisconnectedAt >= minGapMs
+      ? RecordClosedGap(s.lastDisconnectedAt, s.lastConnectedAt)
+      : const NoGapChange();
 }
 
 /// A wallet that has posted payments before but nothing for a while.

@@ -36,9 +36,17 @@ class NetworkRules {
     this.verified = false,
   });
 
-  factory NetworkRules.fromJson(String id, Map<String, dynamic> json) {
-    List<String> list(String key) =>
-        (json[key] as List?)?.whereType<String>().toList() ?? const [];
+  /// [common] holds labels every network accepts (`common_labels` in the JSON),
+  /// added after the network's own.
+  factory NetworkRules.fromJson(
+    String id,
+    Map<String, dynamic> json, {
+    Map<String, dynamic> common = const {},
+  }) {
+    List<String> list(String key) => {
+          ...?(json[key] as List?)?.whereType<String>(),
+          ...?(common[key] as List?)?.whereType<String>(),
+        }.toList();
     final pattern = json['tid_pattern'];
     return NetworkRules(
       network: PaymentNetwork.fromString(id),
@@ -66,10 +74,15 @@ class ReceiptRules {
   factory ReceiptRules.fromJson(Map<String, dynamic> json) {
     final nets = json['networks'];
     if (nets is! Map) return const ReceiptRules([]);
+    final common = json['common_labels'];
     return ReceiptRules([
       for (final e in nets.entries)
         if (e.value is Map)
-          NetworkRules.fromJson(e.key as String, Map<String, dynamic>.from(e.value as Map)),
+          NetworkRules.fromJson(
+            e.key as String,
+            Map<String, dynamic>.from(e.value as Map),
+            common: common is Map ? Map<String, dynamic>.from(common) : const {},
+          ),
     ]);
   }
 

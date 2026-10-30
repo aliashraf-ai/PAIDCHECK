@@ -47,7 +47,22 @@ class LicenseManager {
     required this._clock,
   });
 
-  static String tidyKey(String raw) => raw.trim().toUpperCase();
+  /// Upper-cases, drops anything but letters and digits (up to the 14 a key
+  /// has), and puts the dashes back: `pcdwrlzd68t9lg` -> `PC-DWRL-ZD68-T9LG`.
+  static String formatKey(String raw) {
+    final s = raw.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final c = s.length > 14 ? s.substring(0, 14) : s;
+    final parts = <String>[if (c.isNotEmpty) c.substring(0, c.length < 2 ? c.length : 2)];
+    for (var i = 2; i < c.length; i += 4) {
+      parts.add(c.substring(i, i + 4 > c.length ? c.length : i + 4));
+    }
+    return parts.join('-');
+  }
+
+  static String tidyKey(String raw) {
+    final dashed = formatKey(raw);
+    return dashed.length == 17 && dashed.startsWith('PC-') ? dashed : raw.trim().toUpperCase();
+  }
 
   Future<PlanToken?> _token({bool allowExpired = false}) async {
     final raw = await _store.read(_kToken);

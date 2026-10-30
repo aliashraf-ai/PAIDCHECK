@@ -14,7 +14,7 @@ import '../bridge/device_key_channel.dart';
 import 'data_providers.dart';
 import 'ledger_providers.dart';
 
-export '../billing/license_manager.dart' show ActivationResult, LicenseStatus;
+export '../billing/license_manager.dart' show ActivationResult, LicenseManager, LicenseStatus;
 export '../billing/plan_gate.dart' show PlanInfo;
 
 final secretStoreProvider = Provider<SecretStore>((ref) => SecureSecretStore());

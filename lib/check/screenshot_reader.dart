@@ -14,7 +14,12 @@ class ScreenshotReading {
   final ReceiptExtraction extraction;
   final String imageSha256;
 
-  const ScreenshotReading({required this.extraction, required this.imageSha256});
+  /// The recognised text, only when the reader was built with
+  /// `captureDebugText` (debug builds, to show on the review form). Null
+  /// otherwise; never stored or logged.
+  final String? debugText;
+
+  const ScreenshotReading({required this.extraction, required this.imageSha256, this.debugText});
 
   @override
   String toString() => 'ScreenshotReading(redacted)';
@@ -23,19 +28,36 @@ class ScreenshotReading {
 class ScreenshotReader {
   final OcrEngine _ocr;
   final ReceiptExtractor _extractor;
+  final bool _captureDebugText;
 
-  const ScreenshotReader({required this._ocr, required this._extractor});
+  const ScreenshotReader({
+    required this._ocr,
+    required this._extractor,
+    this._captureDebugText = false,
+  });
 
   /// Never throws for an unreadable image: OCR failure comes back as an
   /// extraction with `ocrFailed` set, and the person gets the review form.
   Future<ScreenshotReading> read(Uint8List imageBytes) async {
     final sha = await imageSha256(imageBytes);
+    List<String>? lines;
     try {
-      final lines = await _ocr.recogniseLines(imageBytes);
-      return ScreenshotReading(extraction: _extractor.extract(lines), imageSha256: sha);
-    } catch (_) {
+      lines = await _ocr.recogniseLines(imageBytes);
+      return ScreenshotReading(
+        extraction: _extractor.extract(lines),
+        imageSha256: sha,
+        debugText: _captureDebugText ? lines.join('\n') : null,
+      );
+    } catch (e) {
       // Not logged: an engine error message could contain recognised text.
-      return ScreenshotReading(extraction: const ReceiptExtraction.failed(), imageSha256: sha);
+      // Debug builds still get the text and the error type (never its message).
+      return ScreenshotReading(
+        extraction: const ReceiptExtraction.failed(),
+        imageSha256: sha,
+        debugText: _captureDebugText
+            ? '[${lines == null ? 'OCR' : 'extractor'} failed: ${e.runtimeType}]\n${lines?.join('\n') ?? ''}'
+            : null,
+      );
     }
   }
 }

@@ -55,6 +55,16 @@ List<WalletPackageSpec> selectableWalletPackages(
 }) =>
     release ? all.where((s) => s.hasVerifiedRule).toList() : all;
 
+/// What to switch on when setup finishes. With no choice made, every
+/// supported wallet is on, so a payment is never dropped just because the
+/// wallet was not installed yet (or could not be detected, as on an emulator).
+/// After the owner has chosen, their choice rules the installed apps; the
+/// not-installed ones have no switch to flip, so they stay on.
+List<String> packagesToEnable(List<WalletApp> apps, {Set<String>? chosen}) => [
+      for (final a in apps)
+        if (chosen == null || !a.installed || chosen.contains(a.package)) a.package,
+    ];
+
 /// Allowlist apps with their installed flag, ready for the wallet-apps screens.
 Future<List<WalletApp>> loadWalletApps() async {
   List<WalletPackageSpec> specs;

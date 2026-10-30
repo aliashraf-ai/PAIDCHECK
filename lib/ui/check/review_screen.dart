@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -30,6 +31,9 @@ class ReviewScreen extends StatefulWidget {
   final String readTime;
   final String? network;
   final bool tidUnclear;
+
+  /// Raw OCR text, debug builds only (null in release). Shown at the bottom.
+  final String? debugText;
   final VoidCallback onBack;
   final ValueChanged<ReviewResult> onSubmit;
 
@@ -37,6 +41,7 @@ class ReviewScreen extends StatefulWidget {
     super.key,
     required this.onBack,
     required this.onSubmit,
+    this.debugText,
     this.initialAmountPaisa,
     this.initialTid,
     this.initialName,
@@ -178,6 +183,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
           const SizedBox(height: 16),
           const NoteBanner(
             'Without an ID, PaidCheck can still match bank transfers by amount and exact name.',
+          ),
+        ],
+        if (kDebugMode && widget.debugText != null) ...[
+          const SizedBox(height: 16),
+          AppCard(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('DEBUG · raw OCR text', style: AppText.smallMedium),
+                const SizedBox(height: 6),
+                SelectableText(
+                  widget.debugText!.isEmpty ? '(nothing read)' : widget.debugText!,
+                  style: AppText.caption,
+                ),
+              ],
+            ),
           ),
         ],
       ],

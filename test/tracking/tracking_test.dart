@@ -149,8 +149,9 @@ void main() {
       verdictFor(at(t), gaps: [TrackingGap(id: 1, startAt: 0)], ledger: [payment(1, 'a', t + Span.minute)]).code,
       VerdictCode.verifiedMatch,
     );
-    // Receipt without a time: judged on the last window up to now.
-    expect(verdictFor(at(null), gaps: [TrackingGap(id: 1, startAt: _t - Span.minute)]), gapPredates);
+    // Receipt without a time is never judged against gaps, even an open one: plainly No Payment Found.
+    expect(verdictFor(at(null), gaps: [TrackingGap(id: 1, startAt: _t - Span.minute)]).code, VerdictCode.noPaymentFound);
+    expect(verdictFor(at(null), gaps: [TrackingGap(id: 1, startAt: 0)]).code, VerdictCode.noPaymentFound);
     expect(verdictFor(at(null), gaps: [TrackingGap(id: 1, startAt: 0, endAt: _t - 2 * w)]).code, VerdictCode.noPaymentFound);
     // Before setup keeps its own reason.
     expect(verdictFor(at(t), gaps: [TrackingGap(id: 1, startAt: 0)], start: _t), const Verdict(code: VerdictCode.predatesLedger));
@@ -190,6 +191,57 @@ void main() {
     expect(await repo.all(), isEmpty);
     expect(await repo.lastHealthyAt(), 0);
     await db.close();
+  });
+
+  test('5 · gap hygiene: blips under 60 s and duplicates are ignored, and the startup probe logs nothing', () async {
+    // Pure filter: short closed gap and a duplicate are dropped, an open gap stays.
+    final gaps = meaningfulGaps([
+      const TrackingGap(id: 1, startAt: 1000000, endAt: 1000000 + minGapMs - 1),
+      const TrackingGap(id: 2, startAt: 2000000, endAt: 2000000 + minGapMs),
+      const TrackingGap(id: 3, startAt: 2000000, endAt: 2000000 + minGapMs),
+      const TrackingGap(id: 4, startAt: 5000000),
+    ]);
+    expect(gaps.map((g) => g.id), [2, 4]);
+
+    // A down-and-back stretch under a minute is not recorded after the fact.
+    const blip = ListenerSnapshot(accessOn: true, connected: true, lastConnectedAt: _t - 10 * Span.minute + 30000, lastDisconnectedAt: _t - 10 * Span.minute);
+    expect(plan(blip, healthy: _t - 20 * Span.minute), isA<NoGapChange>());
+
+    // Stored rows: the same closed gap twice is one row, and an old short row no longer counts.
+    final db = PaidCheckDatabase.forTesting(NativeDatabase.memory());
+    final repo = DriftTrackingGapRepository(db);
+    await repo.addClosed(1000000, 1000000 + 10 * Span.minute);
+    await repo.addClosed(1000000, 1000000 + 10 * Span.minute);
+    await repo.addClosed(9000000, 9000000); // zero length
+    expect((await repo.all()).map((g) => g.startAt), [1000000]);
+    expect(await db.customSelect('SELECT COUNT(*) AS n FROM tracking_gaps').map((r) => r.read<int>('n')).getSingle(), 2);
+    await db.close();
+
+    // First probe after launch, service not bound yet: no gap. The next probe, still down, records it.
+    const unbound = ListenerSnapshot(accessOn: true, connected: false, lastConnectedAt: _t - 3 * _h);
+    final mem = _MemoryGaps();
+    final monitor = TrackingMonitor(
+      probe: _Probe(unbound),
+      gaps: mem,
+      clock: FixedClock(_t),
+      ledgerStartAt: () async => 0,
+      wait: Duration.zero,
+    );
+    await monitor.check();
+    expect(mem.rows, isEmpty);
+    await monitor.check();
+    expect(mem.rows.single.startAt, _t - 3 * _h, reason: 'still starts at the last proof of life');
+
+    // Access switched off at launch is a real gap and is logged at once.
+    final off = _MemoryGaps();
+    await TrackingMonitor(
+      probe: _Probe(const ListenerSnapshot(accessOn: false, connected: false, lastConnectedAt: _t - _h)),
+      gaps: off,
+      clock: FixedClock(_t),
+      ledgerStartAt: () async => 0,
+      wait: Duration.zero,
+    ).check();
+    expect(off.rows, hasLength(1));
   });
 
   test('4 · silent wallets: posted before, quiet for 3+ days, still enabled', () {

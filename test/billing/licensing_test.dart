@@ -227,6 +227,8 @@ void main() {
     r.server.installOverride = null;
 
     final t0 = r.clock.nowMillis();
+    expect(LicenseManager.tidyKey(' pcaaaabbbbcccc '), 'PC-AAAA-BBBB-CCCC');
+    expect(LicenseManager.formatKey('pc-dwrl-zd68-t9lg-extra'), 'PC-DWRL-ZD68-T9LG');
     expect(await r.manager.activate(' pc-aaaa-bbbb-cccc '), ActivationResult.activated);
     var s = await r.manager.state();
     expect(s.status, LicenseStatus.active);

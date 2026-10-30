@@ -72,8 +72,13 @@ class _LicenseKeyScreenState extends ConsumerState<LicenseKeyScreen> {
           errorText: _error,
           capitalization: TextCapitalization.characters,
           formatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9\-]')),
-            LengthLimitingTextInputFormatter(16),
+            TextInputFormatter.withFunction((old, value) {
+              final text = LicenseManager.formatKey(value.text);
+              return TextEditingValue(
+                text: text,
+                selection: TextSelection.collapsed(offset: text.length),
+              );
+            }),
           ],
         ),
         const SizedBox(height: 16),

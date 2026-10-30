@@ -108,6 +108,19 @@ void main() {
       expect(selectableWalletPackages(specs, release: true).single.package, 'com.x');
     });
 
+    test('setup enables every supported wallet by default, even with none detected; a choice rules installed apps only', () {
+      WalletApp app(String pkg, {required bool installed}) =>
+          WalletApp(package: pkg, network: 'jazzcash', name: pkg, initials: 'XX', installed: installed);
+      final apps = [app('a', installed: true), app('b', installed: true), app('c', installed: false)];
+
+      expect(packagesToEnable(apps), ['a', 'b', 'c'], reason: 'no choice made: all on');
+      expect(packagesToEnable([app('a', installed: false), app('b', installed: false)]), ['a', 'b'],
+          reason: 'emulator: nothing detected, still on');
+      expect(packagesToEnable(apps, chosen: {'a'}), ['a', 'c'], reason: 'b switched off by the owner');
+      expect(packagesToEnable(apps, chosen: {}), ['c'], reason: 'owner turned all installed apps off');
+      expect(packagesToEnable(const []), isEmpty);
+    });
+
     test('every shipped network has a display name; unknown rails fall back', () {
       for (final s in walletPackagesOf(shippedNotif)) {
         final (name, badge) = walletDisplay(s.network);
