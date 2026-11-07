@@ -1,24 +1,62 @@
 [
   {
-    "id": "np_incoming_positive_1",
-    "description": "PLACEHOLDER: NayaPay incoming credit",
-    "status": "PLACEHOLDER",
+    "id": "np_cha_ching_positive_1",
+    "description": "VERIFIED shape (a real NayaPay credit, with a fake name): amount and sender name only, no TID, no account digits",
     "package": "com.nayapay.app",
-    "title": "NayaPay",
-    "text": "Credited Rs 4,000.00 from Hamza Malik Reference: NP987654",
+    "title": "Cha-Ching! 🤑",
+    "text": "Rs. 3 received from Test Sender Name. Just the kind of notification we like.",
     "expected": {
       "should_match": true,
-      "rule_id": "np_incoming_v1",
-      "amount": "4,000.00",
-      "name": "Hamza Malik",
-      "digits": null,
-      "tid": "NP987654"
+      "rule_id": "np_incoming_v2",
+      "network": "nayapay",
+      "amount": "3",
+      "name": "Test Sender Name",
+      "absent": ["tid", "digits"]
+    }
+  },
+  {
+    "id": "np_cha_ching_positive_2",
+    "description": "VERIFIED shape with a thousands amount with paisa, and a name with a dot and hyphen",
+    "package": "com.nayapay.app",
+    "title": "Cha-Ching! 🤑",
+    "text": "Rs. 1,250.50 received from Md. Test-Sender. Just the kind of notification we like.",
+    "expected": {
+      "should_match": true,
+      "rule_id": "np_incoming_v2",
+      "network": "nayapay",
+      "amount": "1,250.50",
+      "name": "Md. Test-Sender",
+      "absent": ["tid", "digits"]
+    }
+  },
+  {
+    "id": "np_cha_ching_positive_3",
+    "description": "VERIFIED shape when the closing tagline is missing: the name still ends at the full stop, nothing is guessed",
+    "package": "com.nayapay.app",
+    "title": null,
+    "text": "Rs. 7 received from Test Sender Name.",
+    "expected": {
+      "should_match": true,
+      "rule_id": "np_incoming_v2",
+      "network": "nayapay",
+      "amount": "7",
+      "name": "Test Sender Name",
+      "absent": ["tid", "digits"]
+    }
+  },
+  {
+    "id": "np_sent_negative",
+    "description": "NayaPay payment sent: must NOT match",
+    "package": "com.nayapay.app",
+    "title": "NayaPay",
+    "text": "Rs. 3 sent to Test Receiver. Money well spent.",
+    "expected": {
+      "should_match": false
     }
   },
   {
     "id": "np_outgoing_negative",
-    "description": "PLACEHOLDER: NayaPay outgoing payment",
-    "status": "PLACEHOLDER",
+    "description": "NayaPay outgoing payment",
     "package": "com.nayapay.app",
     "title": "NayaPay",
     "text": "Sent Rs 1,500.00 to Merchant",
@@ -28,8 +66,7 @@
   },
   {
     "id": "np_otp_negative",
-    "description": "PLACEHOLDER: NayaPay OTP alert",
-    "status": "PLACEHOLDER",
+    "description": "NayaPay OTP alert",
     "package": "com.nayapay.app",
     "title": "NayaPay",
     "text": "Your NayaPay login OTP is 5566",

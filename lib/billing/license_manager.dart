@@ -1,4 +1,3 @@
-import '../core/time.dart';
 import 'install_id.dart';
 import 'license_api.dart';
 import 'plan_token.dart';
@@ -24,10 +23,8 @@ enum ActivationResult { activated, invalidKey, revoked, boundElsewhere, rateLimi
 
 /// Holds the license key and the signed token. Pro is on only while a
 /// token verifies offline (signature, this install, not expired); the server
-/// is asked again about once a day and a revoked key turns Pro off.
+/// is asked again every time the app opens and a revoked key turns Pro off.
 class LicenseManager {
-  static const refreshAfter = Span.day;
-  static const retryAfter = Span.hour;
   static const _kKey = 'license_key';
   static const _kToken = 'license_token';
   static const _kRevoked = 'license_revoked';
@@ -37,7 +34,7 @@ class LicenseManager {
   final TokenVerifier _verifier;
   final InstallId _install;
   final TrustedClock _clock;
-  int _lastAttempt = 0;
+  Future<void>? _refreshing;
 
   LicenseManager({
     required this._store,
@@ -105,18 +102,18 @@ class LicenseManager {
     }
   }
 
-  /// Silent daily refresh. Never throws; failures keep the current token.
-  Future<void> refreshIfDue() async {
+  /// Asks the server about the saved key. Called every time the app opens or
+  /// comes back to the foreground, so a revoked key turns Pro off at the next
+  /// open. Offline (or any other failure) it does nothing and the current
+  /// 7-day token keeps working until it expires. Never throws. Calls made while
+  /// one is already running share it.
+  Future<void> refreshOnOpen() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+
+  Future<void> _refresh() async {
     try {
       final key = await _store.read(_kKey);
       if (key == null || await _store.read(_kRevoked) == '1') return;
-      final now = _clock.nowMillis();
-      if (now - _lastAttempt < retryAfter) return;
 
-      final t = await _token();
-      if (t != null && now - t.iat < refreshAfter) return;
-
-      _lastAttempt = now;
       final reply = await _api.refresh(key: key, installId: await _install.get());
       switch (reply.outcome) {
         case LicenseOutcome.ok:

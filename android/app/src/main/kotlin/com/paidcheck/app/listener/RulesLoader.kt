@@ -29,6 +29,13 @@ object RulesLoader {
                 return ValidationResult(false, "receipt_rules.json invalid shape")
             }
 
+            // 3. generic_rules.json: the vocabulary of the generic fallback extractor
+            val genericStream = assetManager.open("flutter_assets/assets/rules/generic_rules.json")
+            val genericJson = JSONObject(genericStream.bufferedReader().use { it.readText() })
+            if (!genericJson.has("version") || !genericJson.has("incoming_words")) {
+                return ValidationResult(false, "generic_rules.json invalid shape")
+            }
+
             ValidationResult(true, "All rules validated successfully")
         } catch (e: Exception) {
             ValidationResult(false, "Rules validation error: ${e.message}")

@@ -7,7 +7,6 @@ library;
 
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'rules_shape.dart';
@@ -46,14 +45,6 @@ const _display = <String, (String, String)>{
   return (name, name.length >= 2 ? name.substring(0, 2) : name);
 }
 
-/// Packages shown to the owner. Release builds hide packages whose rules are
-/// all `PLACEHOLDER` (PRD 7.3 release gate); debug builds show everything.
-List<WalletPackageSpec> selectableWalletPackages(
-  List<WalletPackageSpec> all, {
-  required bool release,
-}) =>
-    release ? all.where((s) => s.hasVerifiedRule).toList() : all;
-
 /// What to switch on when setup finishes. With no choice made, every
 /// supported wallet is on, so a payment is never dropped just because the
 /// wallet was not installed yet (or could not be detected, as on an emulator).
@@ -74,10 +65,8 @@ Future<List<WalletApp>> loadWalletApps({
     final rules = jsonDecode(
       await rootBundle.loadString('assets/rules/notification_rules.json'),
     ) as Map<String, dynamic>;
-    specs = selectableWalletPackages(
-      walletPackagesOf(rules),
-      release: kReleaseMode,
-    );
+    // Every supported wallet is shown in every build (even one with no verified rule is read, name only).
+    specs = walletPackagesOf(rules);
   } catch (_) {
     return const [];
   }

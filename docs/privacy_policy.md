@@ -12,7 +12,7 @@ PaidCheck helps Pakistani sellers verify advance payments. It reads incoming pay
 
 ## What we read
 
-PaidCheck reads notifications **only** from wallet and bank apps you explicitly enable (such as JazzCash, Easypaisa, SadaPay, NayaPay, and selected banks). We **never** read SMS, WhatsApp, or any messaging app notifications.
+PaidCheck reads notifications **only** from wallet and bank apps you explicitly enable (such as JazzCash, Easypaisa, SadaPay, NayaPay, and selected banks). We **never** read SMS, WhatsApp, any messaging app or any email app notifications. Those apps are on a fixed block list that no setting can override.
 
 ## What we keep on your phone
 
@@ -42,7 +42,7 @@ What is sent:
 
 | What | Why |
 |---|---|
-| **License key** (only when you enter or renew a Pro key) | To confirm the key is valid and not switched off, and to tie it to one phone. |
+| **License key** (only if you use a Pro key: when you enter it, and each time the app opens while online) | To confirm the key is valid and not switched off, and to tie it to one phone. |
 | **Install ID** (a random value made when you first open the app; it changes if you clear the app's data) | To bind a key to your phone and to make the signed license work only on that phone. |
 | **Hashed device ID** (a one-way scrambled value made from your phone's Android ID; the real Android ID is never sent) | To count free checks per phone, so clearing data or reinstalling does not reset them. |
 

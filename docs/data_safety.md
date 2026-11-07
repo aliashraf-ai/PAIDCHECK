@@ -14,11 +14,11 @@ Sent over HTTPS to one host, only for the weekly free-check count and for Pro li
 |---|---|---|---|---|---|
 | Device or other IDs | Hashed device ID: `sha256("paidcheck-device-v1:" + ANDROID_ID)`, sent on the free-check call. The raw Android ID is never sent. | Yes | No | Yes (free plan) | App functionality; Fraud prevention, security and compliance |
 | Device or other IDs | Install ID: a random 128-bit value made on first launch, stored in secure storage | Yes | No | Yes | App functionality; Fraud prevention, security and compliance |
-| Device or other IDs | License key: an access code the developer issues (only when the owner enters or renews one) | Yes, if the owner uses Pro | No | No (Pro only) | App functionality |
+| Device or other IDs | License key: an access code the developer issues (only when the owner uses Pro: sent when the key is entered and each time the app opens while online, to check it is still valid) | Yes, if the owner uses Pro | No | No (Pro only) | App functionality |
 
 On the server (Workers KV): license keys, the hashed device ID and the install ID are all stored only as HMACs (the raw install ID is never stored, and the admin page shows only a short prefix of its hash); free-check records expire after 8 weeks; the connecting IP is used only for rate limiting, stored as a one-way hash for at most one hour. No request bodies are logged. A service provider (Cloudflare) hosts this on the developer's behalf, which Play does not count as "sharing".
 
-**Not collected:** Financial info (no Play purchases in this version, so no purchase history), Personal info (no name, email, phone number, accounts or login), Location, Contacts, Messages (no SMS or messaging notifications are read), Photos and videos (screenshots are read on the device and not kept; only a SHA-256 fingerprint stays on the phone), Audio, Files and docs, Calendar, Health, Web browsing, Advertising ID.
+**Not collected:** Financial info (no Play purchases in this version, so no purchase history), Personal info (no name, email, phone number, accounts or login), Location, Contacts, Messages and emails (no SMS, messaging or email notifications are read), Photos and videos (screenshots are read on the device and not kept; only a SHA-256 fingerprint stays on the phone), Audio, Files and docs, Calendar, Health, Web browsing, Advertising ID.
 
 ## Data handling
 
@@ -33,7 +33,7 @@ On the server (Workers KV): license keys, the hashed device ID and the install I
 - PaidCheck reads incoming notifications from user-selected wallet and bank apps only.
 - Only structured fields are extracted: payment amount, transaction ID, sender name, sender phone digits, and timestamp.
 - Raw notification text, account balances, OTPs, and promotional content are never stored, logged, or transmitted.
-- No SMS or messaging app notifications are read.
+- No SMS, messaging app or email app notifications are read. They are on a fixed block list that no setting can override.
 
 ## For Ali to confirm in Play Console
 

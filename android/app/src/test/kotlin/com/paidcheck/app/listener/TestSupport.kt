@@ -11,7 +11,7 @@ object TestSupport {
     const val CREDIT_WITH_BALANCE =
         "You have received Rs 2,500 from Ayesha Khan (0300****567). TID 8T4K2M9QXL. Avl Bal Rs 98,765.43"
 
-    /** Rule file where JazzCash is VERIFIED and Easypaisa is still PLACEHOLDER. */
+    /** Rule file where JazzCash has a VERIFIED rule and Easypaisa, a supported wallet, has none. */
     val RULES_JSON = """
         {
           "version": 1,
@@ -27,12 +27,7 @@ object TestSupport {
             },
             "$OTHER_WALLET": {
               "network": "easypaisa",
-              "rules": [{
-                "id": "ep_v1", "status": "PLACEHOLDER",
-                "must_contain_any": ["received"],
-                "must_not_contain_any": ["sent"],
-                "pattern": "(?i)received\\s+Rs\\.?\\s*(?<amount>[\\d,]+)"
-              }]
+              "rules": []
             }
           }
         }

@@ -12,6 +12,7 @@ import com.paidcheck.app.inbox.InboxStore
  */
 object ListenerComponents {
     private const val RULES_ASSET = "flutter_assets/assets/rules/notification_rules.json"
+    private const val GENERIC_ASSET = "flutter_assets/assets/rules/generic_rules.json"
     private const val LISTENER_PREFS = "paidcheck_listener"
     private const val PACKAGES_PREFS = "paidcheck_packages"
 
@@ -28,6 +29,14 @@ object ListenerComponents {
         val json = context.applicationContext.assets.open(RULES_ASSET)
             .bufferedReader().use { it.readText() }
         return NotificationRules.parse(json, DebugConfig::injectDebugRules)
+    }
+
+    /** The generic fallback's vocabulary; without it the parser simply has no fallback. */
+    private fun loadGeneric(context: Context): GenericExtractor? = try {
+        val json = context.applicationContext.assets.open(GENERIC_ASSET).bufferedReader().use { it.readText() }
+        GenericExtractor(GenericRules.parse(json))
+    } catch (_: Exception) {
+        null
     }
 
     fun pipeline(context: Context): NotificationPipeline =
@@ -51,12 +60,15 @@ object ListenerComponents {
                 }
             },
             debugPackages = DebugConfig.DEBUG_ALLOWLIST.keys,
-            allowPlaceholderRules = DebugConfig.ALLOW_PLACEHOLDER_RULES,
         )
-        val parser = NotificationParser(rules, ParseErrorSink { pkg, length, mask ->
-            // Package, length and format mask only (PRD 12.3).
-            android.util.Log.w("PaidCheck", "no match pkg=$pkg len=$length mask=$mask")
-        })
+        val parser = NotificationParser(
+            rules,
+            ParseErrorSink { pkg, length, mask ->
+                // Package, length and format mask only (PRD 12.3).
+                android.util.Log.w("PaidCheck", "no match pkg=$pkg len=$length mask=$mask")
+            },
+            generic = loadGeneric(context),
+        )
         return NotificationPipeline(
             consent = SharedPrefsConsentStore(context),
             policy = policy,

@@ -5,73 +5,49 @@
       "network": "jazzcash",
       "rules": [
         {
-          "id": "jc_incoming_v1",
-          "status": "PLACEHOLDER",
-          "must_contain_any": ["received"],
-          "must_not_contain_any": ["sent", "OTP", "balance is", "deducted"],
-          "pattern": "(?i)received\\s+Rs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s*\\((?<digits>[\\d*]+)\\))?\\s*\\..*?(?:TID|Trx ID)[:\\s]*(?<tid>[A-Z0-9]+)"
+          "id": "jc_raast_outgoing_v1",
+          "status": "VERIFIED",
+          "action": "reject",
+          "must_contain_any": ["successfully sent"],
+          "pattern": "(?i)\\bRAAST\\s+Payment\\s+Rs\\.?\\s*[\\d,]+(?:\\.\\d{1,2})?\\s+successfully\\s+sent\\s+to\\b"
+        },
+        {
+          "id": "jc_raast_incoming_v1",
+          "status": "VERIFIED",
+          "network": "raast",
+          "must_contain_any": ["received from"],
+          "must_not_contain_any": ["OTP", "debited", "deducted", "balance is"],
+          "pattern": "(?i)\\bRs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+received\\s+from\\s+(?<name>[^\\d*()]+?)\\s+AC\\s+\\*+(?<digits>\\d{4,})\\b.*?\\bvia\\s+Raast\\b.*?\\bTID[:\\s]*(?<tid>[A-Z0-9]+)"
         }
       ]
     },
     "com.easypaisa.easypaisa": {
       "network": "easypaisa",
-      "rules": [
-        {
-          "id": "ep_incoming_v1",
-          "status": "PLACEHOLDER",
-          "must_contain_any": ["received"],
-          "must_not_contain_any": ["sent", "OTP", "balance", "deducted"],
-          "pattern": "(?i)received\\s+Rs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s*\\((?<digits>[\\d*]+)\\))?\\s*\\..*?(?:Transaction ID|TID)[:\\s]*(?<tid>[A-Z0-9]+)"
-        }
-      ]
+      "rules": []
     },
     "com.sadapay.app": {
       "network": "sadapay",
-      "rules": [
-        {
-          "id": "sp_incoming_v1",
-          "status": "PLACEHOLDER",
-          "must_contain_any": ["received", "credited"],
-          "must_not_contain_any": ["sent", "OTP", "balance"],
-          "pattern": "(?i)(?:received|credited)\\s+Rs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s+(?:TID|Ref)[:\\s]*(?<tid>[A-Z0-9]+)|$)"
-        }
-      ]
+      "rules": []
     },
     "com.nayapay.app": {
       "network": "nayapay",
       "rules": [
         {
-          "id": "np_incoming_v1",
-          "status": "PLACEHOLDER",
-          "must_contain_any": ["received", "credited"],
-          "must_not_contain_any": ["sent", "OTP", "balance"],
-          "pattern": "(?i)(?:received|credited)\\s+Rs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s+(?:Reference|Ref|TID)[:\\s]*(?<tid>[A-Z0-9]+)|$)"
+          "id": "np_incoming_v2",
+          "status": "VERIFIED",
+          "must_contain_any": ["received from"],
+          "must_not_contain_any": ["OTP", "debited", "deducted", "balance is"],
+          "pattern": "(?i)\\bRs\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+received\\s+from\\s+(?<name>[^\\d*()]+?)(?:\\.\\s+Just\\b|\\.?\\s*$)"
         }
       ]
     },
     "com.meezan.mbl": {
       "network": "bank_meezan",
-      "rules": [
-        {
-          "id": "mz_incoming_v1",
-          "status": "PLACEHOLDER",
-          "must_contain_any": ["credited", "received"],
-          "must_not_contain_any": ["debited", "OTP", "balance"],
-          "pattern": "(?i)(?:credited|received)\\s+(?:Rs|PKR)\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s+(?:Reference|Ref|TID)[:\\s]*(?<tid>[A-Z0-9]+)|$)"
-        }
-      ]
+      "rules": []
     },
     "com.hbl.android": {
       "network": "bank_hbl",
-      "rules": [
-        {
-          "id": "hbl_incoming_v1",
-          "status": "PLACEHOLDER",
-          "must_contain_any": ["credited", "received"],
-          "must_not_contain_any": ["debited", "OTP", "balance"],
-          "pattern": "(?i)(?:credited|received)\\s+(?:Rs|PKR)\\.?\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s+from\\s+(?<name>[^().]+?)(?:\\s+(?:Reference|Ref|TID)[:\\s]*(?<tid>[A-Z0-9]+)|$)"
-        }
-      ]
+      "rules": []
     }
   }
 }

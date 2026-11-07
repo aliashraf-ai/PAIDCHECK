@@ -40,7 +40,7 @@ async function load(){
     cell(tr,k.install||'-','mono');
     cell(tr,when(k.createdAt));cell(tr,when(k.lastSeen));
     const a=document.createElement('td');
-    if(!k.revoked){act(a,'Revoke','/admin/api/keys/'+k.id+'/revoke','Revoke this key? Pro turns off on that phone within a day.');}
+    if(!k.revoked){act(a,'Revoke','/admin/api/keys/'+k.id+'/revoke','Revoke this key? Pro turns off on that phone the next time the app is opened online.');}
     if(k.install&&!k.revoked){act(a,'Unbind','/admin/api/keys/'+k.id+'/unbind','Unbind? The key can then be used on a different phone.');}
     tr.appendChild(a);body.appendChild(tr);}
 }

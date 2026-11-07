@@ -8,7 +8,7 @@ import 'package:paidcheck/core/rules_shape.dart';
 Map<String, dynamic> _load(String path) =>
     jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-Map<String, dynamic> _notif({Object? status = 'PLACEHOLDER', String pattern = r'(?i)received\s+Rs\s*(?<amount>\d+)'}) => {
+Map<String, dynamic> _notif({Object? status = 'VERIFIED', String pattern = r'(?i)received\s+Rs\s*(?<amount>\d+)'}) => {
       'version': 1,
       'packages': {
         'com.x': {
@@ -42,8 +42,8 @@ void main() {
       expect(validateRuleShapes(notification: _notif(), receipt: _receipt).isValid, isTrue);
     });
 
-    test('status must be PLACEHOLDER or VERIFIED', () {
-      for (final bad in [null, 'verified', 'DONE', 3]) {
+    test('VERIFIED is the only valid status (there are no placeholder rules)', () {
+      for (final bad in [null, 'verified', 'DONE', 3, 'PLACEHOLDER']) {
         final r = validateRuleShapes(notification: _notif(status: bad), receipt: _receipt);
         expect(r.isValid, isFalse, reason: 'status=$bad');
         expect(r.errorMessage, contains('status'));
@@ -68,13 +68,27 @@ void main() {
       expect(r.errorMessage, contains('amount'));
     });
 
+    test('a reject rule needs no amount group, and an unknown action is refused', () {
+      Map<String, dynamic> withRules(List<Map<String, Object?>> rules) => {
+            'version': 1,
+            'packages': {
+              'com.x': {'network': 'jazzcash', 'rules': rules},
+            },
+          };
+      final reject = {'id': 'out', 'status': 'VERIFIED', 'action': 'reject', 'pattern': r'(?i)successfully sent'};
+
+      expect(validateRuleShapes(notification: withRules([reject]), receipt: _receipt).isValid, isTrue);
+      final bad = validateRuleShapes(notification: withRules([{...reject, 'action': 'ignore'}]), receipt: _receipt);
+      expect(bad.isValid, isFalse);
+      expect(bad.errorMessage, contains('action'));
+    });
+
     test('missing version / packages / rules / networks are rejected', () {
       expect(validateRuleShapes(notification: {}, receipt: _receipt).isValid, isFalse);
       expect(validateRuleShapes(notification: {'version': 1}, receipt: _receipt).isValid, isFalse);
-      expect(
-        validateRuleShapes(notification: {'version': 1, 'packages': {'a': {'network': 'n', 'rules': []}}}, receipt: _receipt).isValid,
-        isFalse,
-      );
+      // No rules at all is fine (the generic extractor reads that package); no rules list is not.
+      expect(validateRuleShapes(notification: {'version': 1, 'packages': {'a': {'network': 'n', 'rules': []}}}, receipt: _receipt).isValid, isTrue);
+      expect(validateRuleShapes(notification: {'version': 1, 'packages': {'a': {'network': 'n'}}}, receipt: _receipt).isValid, isFalse);
       expect(validateRuleShapes(notification: _notif(), receipt: {'version': 1}).isValid, isFalse);
       expect(validateRuleShapes(notification: _notif(), receipt: {}).isValid, isFalse);
     });
@@ -95,17 +109,23 @@ void main() {
       expect(specs.every((s) => s.network.isNotEmpty), isTrue);
     });
 
-    test('release hides packages that only have PLACEHOLDER rules; debug shows all', () {
-      final specs = walletPackagesOf(shippedNotif);
-      expect(specs.every((s) => !s.hasVerifiedRule), isTrue, reason: 'all shipped rules are still PLACEHOLDER');
-      expect(selectableWalletPackages(specs, release: true), isEmpty);
-      expect(selectableWalletPackages(specs, release: false), hasLength(specs.length));
-    });
-
-    test('a verified package is shown in release', () {
-      final n = _notif(status: 'VERIFIED');
-      final specs = walletPackagesOf(n);
-      expect(selectableWalletPackages(specs, release: true).single.package, 'com.x');
+    test('only VERIFIED rules ship, and every supported wallet is listed whether or not it has one', () {
+      final packages = shippedNotif['packages'] as Map<String, dynamic>;
+      final ruleCounts = {
+        for (final e in packages.entries) e.key: ((e.value as Map)['rules'] as List).length,
+      };
+      for (final e in packages.entries) {
+        for (final r in (e.value as Map)['rules'] as List) {
+          expect((r as Map)['status'], 'VERIFIED', reason: '${e.key} / ${r['id']}: no placeholder rules');
+        }
+      }
+      expect(ruleCounts['com.techlogix.mobilinkcustomer'], greaterThan(0));
+      expect(ruleCounts['com.nayapay.app'], greaterThan(0));
+      for (final pkg in ['com.easypaisa.easypaisa', 'com.sadapay.app', 'com.meezan.mbl', 'com.hbl.android']) {
+        expect(ruleCounts[pkg], 0, reason: '$pkg has no verified rule: the generic extractor reads it');
+      }
+      expect(walletPackagesOf(shippedNotif).map((s) => s.package).toSet(), packages.keys.toSet(),
+          reason: 'all six are supported in every build');
     });
 
     test('setup enables every supported wallet by default, even with none detected; a choice rules installed apps only', () {

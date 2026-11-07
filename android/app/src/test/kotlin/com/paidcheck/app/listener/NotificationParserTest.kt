@@ -48,6 +48,12 @@ class NotificationParserTest {
                 val shouldMatch = expected.getBoolean("should_match")
 
                 val result = parser.parse(pkg, title, text, 1000L)
+                // Same strictness as the Dart test: only fixtures that name a reject rule are rejected by one.
+                assertEquals(
+                    "Reject rule mismatch for $id",
+                    expected.optString("rejected_by").ifEmpty { null },
+                    parser.rejectedBy(pkg, title, text),
+                )
 
                 if (shouldMatch) {
                     totalPositive++
@@ -66,6 +72,29 @@ class NotificationParserTest {
                     if (expected.has("digits") && !expected.isNull("digits")) {
                         assertEquals("Digits mismatch for $id", expected.getString("digits"), result.senderDigits)
                     }
+                    if (expected.has("network")) {
+                        assertEquals("Network mismatch for $id", expected.getString("network"), result.network)
+                    }
+                    // Fields the notification does not give at all (a NayaPay credit has no TID).
+                    val absent = expected.optJSONArray("absent")
+                    for (a in 0 until (absent?.length() ?: 0)) {
+                        val value = when (val key = absent!!.getString(a)) {
+                            "tid" -> result.transactionId
+                            "digits" -> result.senderDigits
+                            "name" -> result.senderName
+                            else -> error("unknown absent key $key in $id")
+                        }
+                        assertNull("$id: ${absent.getString(a)} must be absent", value)
+                    }
+                    // Text that must never end up in any captured field (e.g. the receiving account).
+                    val banned = expected.optJSONArray("must_not_capture")
+                    for (b in 0 until (banned?.length() ?: 0)) {
+                        val text = banned!!.getString(b)
+                        val captured = listOf(result.amountRaw, result.senderName, result.senderDigits, result.transactionId)
+                        for (value in captured) {
+                            assertFalse("$id: a captured field contains $text", value?.contains(text) == true)
+                        }
+                    }
                 } else {
                     totalNegative++
                     assertNull("Fixture $id (${file.name}) should NOT match but returned: $result", result)
@@ -73,7 +102,7 @@ class NotificationParserTest {
             }
         }
 
-        assertTrue("Must have tested positive fixtures", totalPositive >= 6)
+        assertTrue("Must have tested positive fixtures", totalPositive >= 5)
         assertTrue("Must have tested negative fixtures", totalNegative >= 6)
     }
 

@@ -125,3 +125,23 @@ Decisions made where the PRD was ambiguous, per §0.6 (pick the most conservativ
 **Decision:** In `InboxIngestor.dart`, the drain transaction executes `INSERT ... ON CONFLICT(dedupe_key) DO NOTHING` in Drift. Only after the batch insert resolves successfully are the inbox row IDs sent to native `ackInbox` to be purged from `pc_inbox.db`.
 
 **Date:** 2026-10-21
+
+---
+
+## D12: Release gate replaced by the generic extractor; no placeholder rules
+
+**Context:** PRD §7.3 says the release build refuses to listen to a package whose rules are all `PLACEHOLDER` and hides it from the wallet-apps screen (also §0.3, §11 and the §16 M8 / §19 checklist lines about "no `PLACEHOLDER` rules").
+
+**Decision (by instruction):**
+- All `PLACEHOLDER` notification rules are deleted. `notification_rules.json` holds only `VERIFIED` rules (JazzCash Raast credit and Raast outgoing reject, NayaPay credit); Easypaisa, SadaPay, Meezan and HBL are listed with no rules.
+- Every supported wallet is listened to in every build once the owner enables it. The deny list (SMS, messaging, email) still comes first.
+- A notification no verified rule reads goes to the generic extractor (`generic_rules.json`). For a package with **no** verified rule the reading is **amount and sender name only**: never a TID or account digits, on the app's own network, and no name means no payment. So it can match by amount and exact name (at best Likely) and can never be Verified. A package with verified rules keeps TID and digits for the formats they do not cover.
+- A rule must be `VERIFIED` to run; any other or missing status is ignored. The wallet-apps screen shows all six wallets in release.
+
+**Why it is safe:** a wrong reading can only make a payment fail to match, not match wrongly: matching needs the exact name and amount, and Verified needs a TID that these readings never carry.
+
+**Status: approved** (2026-10-29).
+
+**Follow-up:** the PRD §7.3 / §19 wording above is now out of date. These four wallets are read from guessed formats until real samples are added as verified rules.
+
+**Date:** 2026-10-29

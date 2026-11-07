@@ -26,9 +26,9 @@ adb shell cmd notification disallow_listener com.paidcheck.app/com.paidcheck.app
 
 ---
 
-## 2. Post Test Notifications via ADB (Placeholder Formats)
+## 2. Post Test Notifications via ADB (Invented Formats)
 
-In debug builds, `com.android.shell` is allowlisted and mapped to all placeholder formats (§16 M2.6b). Use `cmd notification post` to inject synthetic payment notifications.
+In debug builds, `com.android.shell` is allowlisted and gets the same rules as the wallets; the formats below are invented, so they are read by the generic extractor (amount and name for a wallet with no verified rule) (§16 M2.6b). Use `cmd notification post` to inject synthetic payment notifications.
 
 ### 2.1 JazzCash (Incoming Credit — Rs 1,500.00)
 ```bash

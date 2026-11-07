@@ -40,10 +40,11 @@ final checkActionsProvider = Provider<CheckActions>((ref) => CheckActions(Action
 /// The check flow, ready once the receipt rules have loaded.
 final checkFlowProvider = FutureProvider<CheckFlow>((ref) async {
   final rules = await loadReceiptRules();
+  final generic = await loadGenericExtractor();
   return CheckFlow(
     reader: ScreenshotReader(
       ocr: const MlKitOcrEngine(),
-      extractor: ReceiptExtractor(rules),
+      extractor: ReceiptExtractor(rules, generic: generic),
       captureDebugText: kDebugMode,
     ),
     gate: ref.watch(planGateProvider),

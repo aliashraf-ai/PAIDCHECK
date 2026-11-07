@@ -1,4 +1,4 @@
-﻿/// Enforces the dependency rules in ARCHITECTURE.md. A violation fails the build.
+/// Enforces the dependency rules in ARCHITECTURE.md. A violation fails the build.
 library;
 
 import 'dart:io';
@@ -18,6 +18,8 @@ const domainPaths = <String>[
   'actions/',
   'check/check_evaluator.dart',
   'check/check_flow.dart',
+  'check/generic_extractor.dart',
+  'check/receipt_reader.dart',
   'matcher/',
   // Screenshot OCR: everything except the ML Kit engine and the asset loader.
   'check/image_hash.dart',

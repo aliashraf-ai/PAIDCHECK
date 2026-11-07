@@ -15,11 +15,8 @@ object DebugConfig {
 
     const val IS_DEBUG: Boolean = true
 
-    /** Debug builds may listen to packages whose rules are still PLACEHOLDER. */
-    const val ALLOW_PLACEHOLDER_RULES: Boolean = true
-
     /**
-     * Injects placeholder rules for debug packages (app itself and adb shell) (§16 M2.6b).
+     * Gives the debug packages (the app itself and adb shell) the same rules as the wallets (§16 M2.6b).
      */
     fun injectDebugRules(rulesJson: JSONObject) {
         val packagesObj = rulesJson.optJSONObject("packages") ?: return

@@ -20,8 +20,14 @@ class NotificationRules private constructor(
         /** Null when the pattern was missing or failed to compile: the rule never fires. */
         val regex: Regex?,
         val network: String?,
+        /** `credit` (default) reads a payment; `reject` recognises a notification that is not one. */
+        val action: String = CREDIT,
     ) {
-        val isVerified: Boolean get() = status != PLACEHOLDER
+        /** Only VERIFIED rules ever run: anything else (or no status) is ignored. */
+        val isVerified: Boolean get() = status == VERIFIED
+
+        /** A reject rule only ever stops a notification being read; it never produces a payment. */
+        val isReject: Boolean get() = action == REJECT
     }
 
     class PackageRules(val network: String, val rules: List<Rule>)
@@ -32,14 +38,18 @@ class NotificationRules private constructor(
     fun networkOf(packageName: String): String? = packages[packageName]?.network
 
     /**
-     * True if at least one rule for the package is not `PLACEHOLDER`. Release
-     * builds refuse to listen to packages that fail this (PRD 7.3 release gate).
+     * True if the package has at least one VERIFIED credit rule. It says how far
+     * a reading can be trusted: a package with none is read only by the generic
+     * extractor, with amount and name and never a TID. It is not a listening gate.
+     * A verified reject rule alone does not count: it can never read a payment.
      */
     fun hasVerifiedRule(packageName: String): Boolean =
-        packages[packageName]?.rules?.any { it.isVerified } ?: false
+        packages[packageName]?.rules?.any { it.isVerified && !it.isReject } ?: false
 
     companion object {
-        const val PLACEHOLDER = "PLACEHOLDER"
+        const val VERIFIED = "VERIFIED"
+        const val CREDIT = "credit"
+        const val REJECT = "reject"
 
         /**
          * @param debugInject debug-only hook that may add packages (the
@@ -71,11 +81,12 @@ class NotificationRules private constructor(
                 val r = array.optJSONObject(i) ?: return@mapNotNull null
                 Rule(
                     id = r.optString("id", "rule_$i"),
-                    status = r.optString("status", PLACEHOLDER),
+                    status = r.optString("status", ""),
                     mustContainAny = strings(r.optJSONArray("must_contain_any")),
                     mustNotContainAny = strings(r.optJSONArray("must_not_contain_any")),
                     regex = compile(r.optString("pattern")),
                     network = r.optString("network").ifEmpty { null },
+                    action = if (r.optString("action") == REJECT) REJECT else CREDIT,
                 )
             }
         }

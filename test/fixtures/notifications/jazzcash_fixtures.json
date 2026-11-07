@@ -1,40 +1,83 @@
 [
   {
-    "id": "jc_incoming_positive_1",
-    "description": "PLACEHOLDER: JazzCash incoming credit with all fields",
-    "status": "PLACEHOLDER",
+    "id": "jc_raast_incoming_positive_1",
+    "description": "VERIFIED shape (a real Raast credit, with fake name, numbers and TID). Sender digits come from the masked sender account (AC ***...), never from the receiving JazzCash account",
     "package": "com.techlogix.mobilinkcustomer",
-    "title": "JazzCash",
-    "text": "You have received Rs 1,500.00 from Ahmed Khan (03001234567). TID: ABC123456789",
+    "title": "Raast Incoming Payment",
+    "text": "Rs 5.0 received from Test Sender Name AC ***************123456789 in your JazzCash Mobile Account:03001112233 via Raast. TID: 900000000001",
     "expected": {
       "should_match": true,
-      "rule_id": "jc_incoming_v1",
-      "amount": "1,500.00",
-      "name": "Ahmed Khan",
-      "digits": "03001234567",
-      "tid": "ABC123456789"
+      "rule_id": "jc_raast_incoming_v1",
+      "network": "raast",
+      "amount": "5.0",
+      "name": "Test Sender Name",
+      "digits": "123456789",
+      "tid": "900000000001",
+      "must_not_capture": ["03001112233", "001112233"]
     }
   },
   {
-    "id": "jc_incoming_positive_2",
-    "description": "PLACEHOLDER: JazzCash incoming with Trx ID format",
-    "status": "PLACEHOLDER",
+    "id": "jc_raast_incoming_positive_2",
+    "description": "VERIFIED shape with a thousands amount, a name with a dot and hyphen, and no title",
     "package": "com.techlogix.mobilinkcustomer",
-    "title": "JazzCash",
-    "text": "You have received Rs 500 from Fatima Ali. Trx ID: XYZ987654321",
+    "title": null,
+    "text": "Rs 12,500.50 received from Md. Test-Sender AC ***************555667788 in your JazzCash Mobile Account:03001112233 via Raast. TID: 900000000002",
     "expected": {
       "should_match": true,
-      "rule_id": "jc_incoming_v1",
-      "amount": "500",
-      "name": "Fatima Ali",
-      "digits": null,
-      "tid": "XYZ987654321"
+      "rule_id": "jc_raast_incoming_v1",
+      "network": "raast",
+      "amount": "12,500.50",
+      "name": "Md. Test-Sender",
+      "digits": "555667788",
+      "tid": "900000000002",
+      "must_not_capture": ["03001112233", "001112233"]
+    }
+  },
+  {
+    "id": "jc_raast_outgoing_rejected_1",
+    "description": "VERIFIED shape (a real Raast outgoing payment, with fake names and numbers): recognised as outgoing by the reject rule, never read as a credit and not counted as a parse miss",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": null,
+    "text": "RAAST Payment Rs. 3.0 successfully sent to Test Receiver AC ***************987654321. TID: 900000000005",
+    "expected": {
+      "should_match": false,
+      "rejected_by": "jc_raast_outgoing_v1"
+    }
+  },
+  {
+    "id": "jc_raast_outgoing_rejected_2",
+    "description": "VERIFIED shape with a thousands amount and a title",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": "JazzCash",
+    "text": "RAAST Payment Rs. 1,500.00 successfully sent to Test Receiver AC ***************987654321. TID: 900000000006",
+    "expected": {
+      "should_match": false,
+      "rejected_by": "jc_raast_outgoing_v1"
+    }
+  },
+  {
+    "id": "jc_raast_outgoing_negative",
+    "description": "Raast outgoing payment: must NOT match",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": "Raast Outgoing Payment",
+    "text": "Rs 5.0 sent to Test Receiver AC ***************123456789 from your JazzCash Mobile Account:03001112233 via Raast. TID: 900000000003",
+    "expected": {
+      "should_match": false
+    }
+  },
+  {
+    "id": "jc_raast_without_sender_account_negative",
+    "description": "A credit with no masked sender account is not this format: nothing is guessed, nothing is stored",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": "Raast Incoming Payment",
+    "text": "Rs 5.0 received from Test Sender Name in your JazzCash Mobile Account:03001112233 via Raast. TID: 900000000004",
+    "expected": {
+      "should_match": false
     }
   },
   {
     "id": "jc_outgoing_negative",
-    "description": "PLACEHOLDER: JazzCash outgoing — must NOT match",
-    "status": "PLACEHOLDER",
+    "description": "JazzCash outgoing — must NOT match",
     "package": "com.techlogix.mobilinkcustomer",
     "title": "JazzCash",
     "text": "You have sent Rs 2,000.00 to Hassan Raza. TID: OUT123456789",
@@ -44,8 +87,7 @@
   },
   {
     "id": "jc_otp_negative",
-    "description": "PLACEHOLDER: JazzCash OTP — must NOT match",
-    "status": "PLACEHOLDER",
+    "description": "JazzCash OTP — must NOT match",
     "package": "com.techlogix.mobilinkcustomer",
     "title": "JazzCash",
     "text": "Your OTP is 4829. Do not share with anyone.",
@@ -55,8 +97,7 @@
   },
   {
     "id": "jc_balance_negative",
-    "description": "PLACEHOLDER: JazzCash balance alert — must NOT match",
-    "status": "PLACEHOLDER",
+    "description": "JazzCash balance alert — must NOT match",
     "package": "com.techlogix.mobilinkcustomer",
     "title": "JazzCash",
     "text": "Your balance is Rs 12,345.00",

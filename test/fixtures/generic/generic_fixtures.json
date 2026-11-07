@@ -1,0 +1,179 @@
+[
+  {
+    "id": "real_shape_jazzcash_raast",
+    "description": "The real JazzCash Raast credit (fake name, numbers and TID). A verified rule exists, so it wins; the generic extractor reads the same fields",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": "Raast Incoming Payment",
+    "text": "Rs 5.0 received from Test Sender Name AC ***************123456789 in your JazzCash Mobile Account:03001112233 via Raast. TID: 900000000001",
+    "verified_rule": "jc_raast_incoming_v1",
+    "expected": {
+      "credit": true,
+      "amount": "5.0",
+      "name": "Test Sender Name",
+      "digits": "123456789",
+      "tid": "900000000001",
+      "network": "raast"
+    }
+  },
+  {
+    "id": "real_shape_nayapay",
+    "description": "The real NayaPay credit (fake name). A verified rule exists, so it wins; no TID, no digits",
+    "package": "com.nayapay.app",
+    "title": "Cha-Ching! 🤑",
+    "text": "Rs. 3 received from Test Sender Name. Just the kind of notification we like.",
+    "verified_rule": "np_incoming_v2",
+    "expected": {
+      "credit": true,
+      "amount": "3",
+      "name": "Test Sender Name",
+      "network": null,
+      "absent": ["tid", "digits"]
+    }
+  },
+  {
+    "id": "invented_easypaisa_ibft_trx",
+    "description": "Invented: IBFT credit with a Trx ID label and the rail before the name",
+    "package": "com.easypaisa.easypaisa",
+    "title": "Easypaisa",
+    "text": "You have received Rs 2,500 via IBFT from Test Sender Name. Trx ID: ABC1234567",
+    "expected": {
+      "credit": true,
+      "amount": "2,500",
+      "name": "Test Sender Name",
+      "tid": "ABC1234567",
+      "network": "ibft",
+      "absent": ["digits"]
+    }
+  },
+  {
+    "id": "invented_bank_masked_account",
+    "description": "Invented: bank credit with a Sender label, a bullet-masked account and Reference No",
+    "package": "com.meezan.mbl",
+    "title": null,
+    "text": "PKR 10,000.00 has been credited to your account. Sender: Test Sender Name A/C ••••1234. Reference No: 123456789012",
+    "expected": {
+      "credit": true,
+      "amount": "10,000.00",
+      "name": "Test Sender Name",
+      "digits": "1234",
+      "tid": "123456789012",
+      "network": null
+    }
+  },
+  {
+    "id": "invented_sadapay_got",
+    "description": "Invented: 'You got' with a name at the very end and nothing else",
+    "package": "com.sadapay.app",
+    "title": "SadaPay",
+    "text": "You got Rs. 750 from Test Sender Name",
+    "expected": {
+      "credit": true,
+      "amount": "750",
+      "name": "Test Sender Name",
+      "network": null,
+      "absent": ["tid", "digits"]
+    }
+  },
+  {
+    "id": "invented_deposit_rupee_sign",
+    "description": "Invented: deposit with the rupee sign, no name label (so no name), a Txn ID and a masked account",
+    "package": "com.hbl.android",
+    "title": "HBL",
+    "text": "Deposited ₨ 1,200.50 by Test Depositor Name AC ***5566. Txn ID: TX20261028A",
+    "expected": {
+      "credit": true,
+      "amount": "1,200.50",
+      "tid": "TX20261028A",
+      "digits": "5566",
+      "network": null,
+      "absent": ["name"]
+    }
+  },
+  {
+    "id": "invented_own_account_trap",
+    "description": "Invented: the owner's own masked account (after 'in your') must never be taken; the sender's is",
+    "package": "com.sadapay.app",
+    "title": "SadaPay",
+    "text": "Rs 5 received from Test Sender Name AC ***********111222333 in your Mobile Account ***9999 via Raast. TID: 800000000001",
+    "expected": {
+      "credit": true,
+      "amount": "5",
+      "name": "Test Sender Name",
+      "digits": "111222333",
+      "tid": "800000000001",
+      "network": "raast"
+    }
+  },
+  {
+    "id": "neg_raast_sent",
+    "package": "com.techlogix.mobilinkcustomer",
+    "title": null,
+    "text": "Rs 5.0 sent to Test Receiver AC ***************123456789 via Raast. TID: 900000000003",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_paid",
+    "package": "com.sadapay.app",
+    "title": "SadaPay",
+    "text": "You have paid Rs 500 to Test Shop. Ref: SP12345678",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_debited",
+    "package": "com.meezan.mbl",
+    "title": null,
+    "text": "Rs 200 debited from your account. Transaction ID: MZ123456789",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_transferred_to",
+    "package": "com.hbl.android",
+    "title": null,
+    "text": "Rs 3 transferred to Test Receiver. TID: HB1234567",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_otp_mentions_received",
+    "package": "com.easypaisa.easypaisa",
+    "title": null,
+    "text": "OTP 482913: use it to confirm the Rs 500 you received from Test Sender Name",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_balance",
+    "package": "com.meezan.mbl",
+    "title": null,
+    "text": "Available balance Rs 5,000 after you received Rs 100 from Test Sender Name",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_bill",
+    "package": "com.easypaisa.easypaisa",
+    "title": null,
+    "text": "Your bill of Rs 1,200 has been received. Ref: BILL123456",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_nayapay_sent",
+    "package": "com.nayapay.app",
+    "title": "NayaPay",
+    "text": "Rs. 3 sent to Test Receiver. Money well spent.",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_incoming_but_no_name_or_tid",
+    "description": "Incoming wording and an amount, but no sender and no TID: a promo, not a payment to record",
+    "package": "com.easypaisa.easypaisa",
+    "title": "Easypaisa",
+    "text": "You have received Rs 50 cashback on your last month of usage!",
+    "expected": { "credit": false, "incoming": true }
+  },
+  {
+    "id": "neg_two_different_amounts",
+    "description": "Two different amounts: never guess which one is the payment",
+    "package": "com.sadapay.app",
+    "title": "SadaPay",
+    "text": "Received Rs 500 from Test Sender Name, plus Rs 700 from Test Other Name",
+    "expected": { "credit": false, "incoming": true }
+  }
+]

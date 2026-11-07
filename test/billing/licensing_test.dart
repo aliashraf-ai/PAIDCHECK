@@ -202,7 +202,7 @@ void main() {
     expect(r.free.calls, before);
     expect(await r.gate.canViewPayments(), isTrue);
   });
-  test('3 · license lifecycle: activate, silent daily refresh, offline until expiry, revoked turns Pro off', () async {
+  test('3 · license lifecycle: activate, a refresh on every open, offline until expiry, revoked turns Pro off', () async {
     final r = await _Rig.create();
     expect((await r.manager.state()).status, LicenseStatus.none);
 
@@ -234,23 +234,22 @@ void main() {
     expect(s.status, LicenseStatus.active);
     expect(s.expiresAt, t0 + 7 * Span.day);
 
-    // Under a day old: no call. Over a day old: one refresh, a new expiry, then throttled.
-    r.advance(12 * Span.hour);
-    await r.manager.refreshIfDue();
-    expect(r.server.refreshCalls, 0);
-    r.advance(13 * Span.hour);
-    await r.manager.refreshIfDue();
-    await r.manager.refreshIfDue();
+    // Every open asks the server, even with a fresh token, and gets a new 7-day expiry.
+    await r.manager.refreshOnOpen();
     expect(r.server.refreshCalls, 1);
+    r.advance(Span.minute);
+    // Opens at the same moment (start + resume) share one request.
+    await Future.wait([r.manager.refreshOnOpen(), r.manager.refreshOnOpen()]);
+    expect(r.server.refreshCalls, 2);
     expect((await r.manager.state()).expiresAt, r.clock.nowMillis() + 7 * Span.day);
 
     // Server unreachable: silent, Pro keeps working until the token runs out, then stops.
     r.server.next = LicenseOutcome.unreachable;
     r.advance(3 * Span.day);
-    await r.manager.refreshIfDue();
+    await r.manager.refreshOnOpen();
     expect((await r.manager.state()).isPro, isTrue);
     r.advance(5 * Span.day);
-    await r.manager.refreshIfDue();
+    await r.manager.refreshOnOpen();
     s = await r.manager.state();
     expect(s.status, LicenseStatus.expired);
     expect(s.isPro, isFalse);
@@ -258,15 +257,20 @@ void main() {
     // Revoked on the server: Pro off at the next refresh, and no more calls until a new key.
     r.server.next = LicenseOutcome.revoked;
     r.advance(2 * Span.hour);
-    await r.manager.refreshIfDue();
+    await r.manager.refreshOnOpen();
     expect((await r.manager.state()).status, LicenseStatus.revoked);
     final calls = r.server.refreshCalls;
     r.advance(2 * Span.day);
-    await r.manager.refreshIfDue();
+    await r.manager.refreshOnOpen();
     expect(r.server.refreshCalls, calls);
     r.server.next = LicenseOutcome.ok;
     expect(await r.manager.activate('PC-DDDD-EEEE-FFFF'), ActivationResult.activated);
     expect((await r.manager.state()).isPro, isTrue);
+
+    // A brand-new token does not delay a revoke: the very next open turns Pro off.
+    r.server.next = LicenseOutcome.revoked;
+    await r.manager.refreshOnOpen();
+    expect((await r.manager.state()).status, LicenseStatus.revoked);
   });
 
   test('4 · free_usage: created by the v2→v3 migration and kept when all data is deleted', () async {

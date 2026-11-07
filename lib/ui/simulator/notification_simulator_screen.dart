@@ -8,7 +8,7 @@ import 'simulator_result_card.dart';
 
 /// Debug-only Notification Simulator screen (§15.3, §16 M2).
 ///
-/// Used to simulate synthetic notifications using allowlist rules placeholder formats
+/// Used to simulate synthetic notifications through the shipped rules and the generic extractor
 /// and verify ledger entries end-to-end. Excluded from release builds.
 class NotificationSimulatorScreen extends ConsumerStatefulWidget {
   const NotificationSimulatorScreen({super.key});

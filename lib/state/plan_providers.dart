@@ -69,9 +69,10 @@ class PlanActions {
 
   PlanActions(this._ref);
 
-  /// Silent daily refresh; call on start and on resume.
+  /// Silent license check with the server; called on every start and resume,
+  /// so a revoked key turns Pro off at the next open.
   Future<void> refreshSilently() async {
-    await _ref.read(licenseManagerProvider).refreshIfDue();
+    await _ref.read(licenseManagerProvider).refreshOnOpen();
     _ref.invalidate(planProvider);
   }
 

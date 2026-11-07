@@ -2,9 +2,14 @@
 /// JSON, so it is testable without assets or Flutter.
 library;
 
-/// Allowed `status` values on a rule.
-const ruleStatusPlaceholder = 'PLACEHOLDER';
+/// The only `status` a rule may have. A rule that is not verified does not exist:
+/// notifications are read by VERIFIED rules and the generic extractor, nothing else.
 const ruleStatusVerified = 'VERIFIED';
+
+/// Allowed `action` values on a rule. `credit` (the default) reads a payment;
+/// `reject` recognises a notification that is not one, such as an outgoing payment.
+const ruleActionCredit = 'credit';
+const ruleActionReject = 'reject';
 
 /// Result of validating the rule files.
 class RulesValidationResult {
@@ -32,14 +37,7 @@ class WalletPackageSpec {
   final String package;
   final String network;
 
-  /// False while every rule is still `PLACEHOLDER` (release gate, PRD 7.3).
-  final bool hasVerifiedRule;
-
-  const WalletPackageSpec({
-    required this.package,
-    required this.network,
-    required this.hasVerifiedRule,
-  });
+  const WalletPackageSpec({required this.package, required this.network});
 }
 
 /// Compiles a rule pattern the way both runtimes do: `(?i)` is an option, not
@@ -56,12 +54,9 @@ List<WalletPackageSpec> walletPackagesOf(Map<String, dynamic> notificationRules)
   for (final e in packages.entries) {
     final data = e.value;
     if (data is! Map) continue;
-    final rules = data['rules'];
     result.add(WalletPackageSpec(
       package: e.key as String,
       network: data['network'] is String ? data['network'] as String : 'unknown',
-      hasVerifiedRule: rules is List &&
-          rules.any((r) => r is Map && r['status'] == ruleStatusVerified),
     ));
   }
   return result;
@@ -92,7 +87,8 @@ RulesValidationResult validateRuleShapes({
       return RulesValidationResult.invalid('Package $name missing network string');
     }
     final rules = data['rules'];
-    if (rules is! List || rules.isEmpty) {
+    // An empty list is fine: the package is read by the generic extractor alone.
+    if (rules is! List) {
       return RulesValidationResult.invalid('Package $name missing rules list');
     }
     for (final rule in rules) {
@@ -137,8 +133,8 @@ String? _ruleProblem(Object? rule) {
   if (rule['pattern'] is! String) return 'rule $id without pattern';
 
   final status = rule['status'];
-  if (status != ruleStatusPlaceholder && status != ruleStatusVerified) {
-    return 'rule $id status must be $ruleStatusPlaceholder or $ruleStatusVerified';
+  if (status != ruleStatusVerified) {
+    return 'rule $id status must be $ruleStatusVerified';
   }
   for (final key in const ['must_contain_any', 'must_not_contain_any']) {
     final v = rule[key];
@@ -153,7 +149,14 @@ String? _ruleProblem(Object? rule) {
   } catch (_) {
     return 'rule $id pattern does not compile';
   }
+  final action = rule['action'] ?? ruleActionCredit;
+  if (action != ruleActionCredit && action != ruleActionReject) {
+    return 'rule $id action must be $ruleActionCredit or $ruleActionReject';
+  }
   // `amount` is required: a credit without an amount is not a payment (PRD 7.3).
-  if (!pattern.contains('(?<amount>')) return 'rule $id pattern has no amount group';
+  // A reject rule reads nothing, so it has no groups.
+  if (action == ruleActionCredit && !pattern.contains('(?<amount>')) {
+    return 'rule $id pattern has no amount group';
+  }
   return null;
 }

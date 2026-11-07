@@ -12,6 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** The listener decision pipeline, exercised with no Android (PRD 7.1). */
 class NotificationPipelineTest {
@@ -24,16 +25,19 @@ class NotificationPipelineTest {
     private var defaultSms: String? = null
 
     private fun pipeline(
-        allowPlaceholder: Boolean = false,
         debugPackages: Set<String> = emptySet(),
+        withGeneric: Boolean = false,
     ): NotificationPipeline {
         val rules = TestSupport.rules()
+        val generic = if (withGeneric) {
+            GenericExtractor(GenericRules.parse(File(TestSupport.projectRoot(), "assets/rules/generic_rules.json").readText()))
+        } else {
+            null
+        }
         return NotificationPipeline(
             consent = consent,
-            policy = WalletPackagePolicy(
-                rules, { enabled }, { defaultSms }, debugPackages, allowPlaceholder,
-            ),
-            parser = NotificationParser(rules, misses),
+            policy = WalletPackagePolicy(rules, { enabled }, { defaultSms }, debugPackages),
+            parser = NotificationParser(rules, misses, generic),
             inbox = inbox,
             onRecorded = { recorded++ },
             clock = { 42L },
@@ -116,17 +120,18 @@ class NotificationPipelineTest {
         assertFalse(pipeline().process(Probe(WALLET, CREDIT_WITH_BALANCE).notification))
     }
 
-    @Test fun `release gate - a package with only PLACEHOLDER rules is not listened to`() {
+    @Test fun `a supported wallet with no verified rule is still read, with amount and sender name only`() {
         consent.set(true)
-        val probe = Probe(OTHER_WALLET, "You have received Rs 500 from Sana")
-        assertFalse(pipeline(allowPlaceholder = false).process(probe.notification))
-        assertEquals(0, probe.readCalls)
-    }
+        // No rule for this package: without the generic extractor there is nothing to read it with.
+        val unread = Probe(OTHER_WALLET, "You have received Rs 500 from Sana Khan. TID: ABC123456")
+        assertFalse(pipeline(withGeneric = false).process(unread.notification))
+        assertTrue(inbox.stored.isEmpty())
 
-    @Test fun `debug builds may listen to PLACEHOLDER packages`() {
-        consent.set(true)
-        val probe = Probe(OTHER_WALLET, "You have received Rs 500 from Sana")
-        assertTrue(pipeline(allowPlaceholder = true).process(probe.notification))
+        // With it, the package is read in every build, and never as more than amount and name.
+        val probe = Probe(OTHER_WALLET, "You have received Rs 500 from Sana Khan. TID: ABC123456", postTime = 5L)
+        assertTrue(pipeline(withGeneric = true).process(probe.notification))
+        val p = inbox.stored.single()
+        assertEquals(listOf("generic_v1", "easypaisa", "500", "Sana Khan", null, null), listOf(p.ruleId, p.network, p.amountRaw, p.senderName, p.transactionId, p.senderDigits))
     }
 
     @Test fun `outgoing payments, OTPs and non-credits are not recorded`() {

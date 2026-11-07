@@ -1,4 +1,4 @@
-﻿# PaidCheck license server
+# PaidCheck license server
 
 A Cloudflare Worker plus one KV namespace. It does three things:
 
@@ -69,7 +69,7 @@ Run everything in PowerShell, from the `server` folder.
 9. **Try it** on a phone: Settings, License, Enter license key. Pro turns on and Settings shows
    "Valid until ...". Using the same key on a second phone says "already used on another phone";
    use *Unbind* in `/admin` to move a key to a new phone, *Revoke* to switch it off (the phone
-   loses Pro the next time it is online, within about a day).
+   loses Pro the next time the app is opened while online).
 
 ## Redeploy after a code change
 
@@ -85,7 +85,7 @@ Then open `https://<your-url>/admin`: your keys are still listed, and the Instal
 8-character codes instead of long IDs. No app update is needed.
 
 - **Existing bound keys keep working.** A key bound before the install-ID hashing change is upgraded
-  to the hash the next time that phone refreshes (within about a day); the admin already shows it hashed.
+  to the hash the next time that phone opens the app online; the admin already shows it hashed.
 - **Old free-check records** keep a raw install ID until they expire (8 weeks) or are used again; /admin
   shows them hashed meanwhile.
 - **Do not change `HMAC_SECRET`.** Key IDs, device keys and install hashes all depend on it.
@@ -106,4 +106,4 @@ npm test
   upload the new `SIGNING_PRIVATE_KEY`.
 - **Lost the ADMIN_SECRET:** run `npx wrangler secret put ADMIN_SECRET` again.
 - **Lost the HMAC_SECRET:** all existing keys stop working (they can no longer be found). Keep it.
-- A phone keeps Pro for 7 days after its last successful check, even with no internet.
+- The app asks the server about its key every time it opens or returns to the foreground while online. Offline, a phone keeps Pro for 7 days after its last successful check.
