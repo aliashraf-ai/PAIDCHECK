@@ -73,7 +73,7 @@ test('revoke makes refresh say revoked; unbind frees the key for another phone; 
   const list = await handle(new Request(HOST + '/admin/api/keys', { headers: { authorization: adminAuth() } }), ENV, NOW);
   const row = ((await list.json()) as any[]).find((r) => r.label === 'Second shop');
   assert.equal(row.status, 'in use');
-  assert.equal(row.install, INSTALL_A);
+  assert.match(row.install, /^[0-9a-f]{8}$/, 'admin shows a short hash prefix, not the install ID');
 
   assert.equal((await adminPost(`/admin/api/keys/${row.id}/unbind`)).body.status, 'ok');
   assert.equal((await post('/v1/activate', { key, installId: INSTALL_B })).body.status, 'ok');
@@ -97,6 +97,26 @@ test('only hashes are stored, and repeated wrong keys are rate limited', async (
   const stored = JSON.stringify([...(ENV.KEYS as MemoryKV).data.entries()]);
   assert.ok(!stored.includes(key), 'the raw key must never be stored');
   assert.ok(!stored.includes(key.slice(3)), 'nor any part of it');
+
+  // Install IDs are stored only as HMACs too, for a bound key and for a free check.
+  assert.equal((await post('/v1/activate', { key, installId: INSTALL_A })).body.status, 'ok');
+  await post('/v1/free-check', { deviceKey: 'c'.repeat(64), installId: INSTALL_B });
+  const afterBind = JSON.stringify([...(ENV.KEYS as MemoryKV).data.entries()]);
+  assert.ok(!afterBind.includes(INSTALL_A) && !afterBind.includes(INSTALL_B), 'no raw install ID is stored');
+  for (const k of [...(ENV.KEYS as MemoryKV).data.keys()]) if (k.startsWith('free:')) await ENV.KEYS.delete(k); // keep the free-check test's counts clean
+
+  // A record written before this change holds the raw ID: it still works for that phone only,
+  // is upgraded to the hash on first use, and /admin never shows the raw value.
+  const legacyKey = await newKey('Legacy');
+  const list = await handle(new Request(HOST + '/admin/api/keys', { headers: { authorization: adminAuth() } }), ENV, NOW);
+  const legacy = ((await list.json()) as any[]).find((r) => r.label === 'Legacy');
+  const name = `key:${legacy.id}`;
+  const rec = JSON.parse((await ENV.KEYS.get(name))!);
+  await ENV.KEYS.put(name, JSON.stringify({ ...rec, install: INSTALL_B, boundAt: NOW }));
+  assert.equal((await post('/v1/refresh', { key: legacyKey, installId: INSTALL_A })).body.status, 'bound_elsewhere');
+  assert.equal((await post('/v1/refresh', { key: legacyKey, installId: INSTALL_B })).body.status, 'ok');
+  assert.ok(!(await ENV.KEYS.get(name))!.includes(INSTALL_B), 'upgraded to the hash');
+  assert.equal((await post('/v1/refresh', { key: legacyKey, installId: INSTALL_B })).body.status, 'ok');
 
   let last = '';
   for (let i = 0; i < 25; i++) {

@@ -1,5 +1,5 @@
 ﻿import { hmacHex } from './crypto.ts';
-import { type Env } from './license.ts';
+import { type Env, installHash, installRef, shortId } from './license.ts';
 
 export const FREE_PER_WEEK = 5;
 const WEEKS_KEPT = 8;
@@ -19,6 +19,7 @@ export function weekStartMs(now: number): number {
 export interface FreeRecord {
   week: number;
   used: number;
+  /// `installHash` of the install that last used a check (older records hold the raw ID until they expire).
   lastInstall: string;
   firstAt: number;
   lastAt: number;
@@ -41,21 +42,23 @@ export async function useFreeCheck(
 
   const week = weekStartMs(now);
   const name = freeName(week, await hmacHex(env.HMAC_SECRET, `device:${body.deviceKey}`));
+  const install = await installHash(env, body.installId);
   const raw = await env.KEYS.get(name);
   const rec: FreeRecord = raw
     ? (JSON.parse(raw) as FreeRecord)
-    : { week, used: 0, lastInstall: body.installId, firstAt: now, lastAt: now };
+    : { week, used: 0, lastInstall: install, firstAt: now, lastAt: now };
 
   if (rec.used >= FREE_PER_WEEK) return { status: 'limit_reached', used: rec.used, left: 0, week };
 
   rec.used += 1;
-  rec.lastInstall = body.installId;
+  rec.lastInstall = install;
   rec.lastAt = now;
   await env.KEYS.put(name, JSON.stringify(rec), { expirationTtl: WEEKS_KEPT * 7 * 86_400 });
   return { status: 'ok', used: rec.used, left: FREE_PER_WEEK - rec.used, week };
 }
 
 /// Free usage for the admin page: newest week first, then most recently seen.
+/// `lastInstall` is only a short hash prefix, never a raw install ID.
 export async function listFree(env: Env): Promise<Array<FreeRecord & { device: string }>> {
   const rows: Array<FreeRecord & { device: string }> = [];
   let cursor: string | undefined;
@@ -63,7 +66,10 @@ export async function listFree(env: Env): Promise<Array<FreeRecord & { device: s
     const page = await env.KEYS.list({ prefix: 'free:', cursor });
     for (const k of page.keys) {
       const raw = await env.KEYS.get(k.name);
-      if (raw) rows.push({ ...(JSON.parse(raw) as FreeRecord), device: k.name.split(':')[2] });
+      if (!raw) continue;
+      const rec = JSON.parse(raw) as FreeRecord;
+      const lastInstall = shortId(await installRef(env, rec.lastInstall));
+      rows.push({ ...rec, lastInstall, device: k.name.split(':')[2] });
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor && rows.length < 1000);

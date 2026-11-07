@@ -20,6 +20,17 @@ List<Widget> verdictActions(VerdictScreenData data, ValueChanged<VerdictAction> 
   Widget danger(String label, VerdictAction a) =>
       AppButton(label: label, kind: AppButtonKind.danger, onPressed: () => onAction(a));
 
+  // Already linked (claimed): finish the order, or undo the link. Never "Link payment" again.
+  if (data.linked) {
+    return [
+      data.holdDispatch
+          ? primary('Owner: confirm in bank app', VerdictAction.ownerConfirmInBank)
+          : primary('Confirm order', VerdictAction.confirmOrder),
+      secondary('Unlink payment (order cancelled)', VerdictAction.unlinkPayment),
+      ghost('Not now', VerdictAction.notNow),
+    ];
+  }
+
   switch (data.state) {
     case VerdictCode.verifiedMatch:
       return [

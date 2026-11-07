@@ -30,6 +30,14 @@ List<Widget> verdictBody(VerdictScreenData data) {
     case VerdictCode.likelyMatch:
       return [
         ...edited,
+        if (data.linked) ...[
+          const NoteBanner(
+            'This payment is linked to the order. Confirm the order once it is done, '
+            'or unlink the payment if the order was cancelled.',
+            icon: LucideIcons.link,
+          ),
+          const SizedBox(height: 12),
+        ],
         if (data.holdDispatch) ...[
           NoteBanner(
             'Above your ${formatRs(data.ceilingPaisa)} limit. '

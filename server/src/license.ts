@@ -21,10 +21,13 @@ export interface Env {
   SIGNING_KID: string;
 }
 
-/// What is stored per license key. The key itself is never stored, only its HMAC (the KV name).
+/// What is stored per license key. The key itself is never stored, only its HMAC (the KV name),
+/// and the install ID is stored only as its HMAC too (see `installHash`).
 export interface KeyRecord {
   label: string;
   createdAt: number;
+  /// `installHash` of the bound phone, or null. Records written before install IDs were hashed hold
+  /// the raw ID; they are upgraded the next time that phone refreshes (and shown hashed in /admin).
   install: string | null;
   boundAt: number | null;
   revoked: boolean;
@@ -61,6 +64,19 @@ export function generateKey(): string {
 }
 
 export const keyId = (env: Env, key: string) => hmacHex(env.HMAC_SECRET, `key:${key}`);
+
+/// The only form an install ID is stored in. The raw ID only ever lives in the signed token that goes back to that phone.
+export const installHash = (env: Env, installId: string) => hmacHex(env.HMAC_SECRET, `install:${installId}`);
+
+const HASH = /^[0-9a-f]{64}$/;
+
+/// Hash form of a stored install value, whether it is already a hash or a legacy raw ID.
+export async function installRef(env: Env, stored: string): Promise<string> {
+  return HASH.test(stored) ? stored : installHash(env, stored);
+}
+
+/// What /admin shows for an install: a short prefix of its hash.
+export const shortId = (hash: string) => hash.slice(0, 8);
 export const kvName = (id: string) => `key:${id}`;
 
 export async function loadRecord(env: Env, id: string): Promise<KeyRecord | null> {
@@ -111,11 +127,14 @@ export async function exchange(
   }
   if (rec.revoked) return { status: 'revoked' };
 
+  const install = await installHash(env, body.installId);
   if (rec.install === null) {
     if (!bind) return { status: 'bound_elsewhere' };
-    rec.install = body.installId;
+    rec.install = install;
     rec.boundAt = now;
-  } else if (rec.install !== body.installId) {
+  } else if (rec.install === body.installId) {
+    rec.install = install; // legacy raw record from this same phone: store the hash from now on
+  } else if (rec.install !== install) {
     return { status: 'bound_elsewhere' };
   }
   rec.lastSeen = now;

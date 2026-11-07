@@ -9,7 +9,8 @@ A Cloudflare Worker plus one KV namespace. It does three things:
 | `POST /v1/free-check` `{deviceKey, installId}` | Uses one of the phone's 5 free checks for the current Pakistan week (Monday 00:00 PKT). Counted by HMAC of the device key, so reinstalling or clearing data gives nothing back. Replies `ok` (with `used`) or `limit_reached`. |
 | `/admin` | Create keys (`PC-XXXX-XXXX-XXXX`), list them with status and phone, revoke, unbind. Password = `ADMIN_SECRET`. |
 
-Keys are stored only as HMACs. The key is shown once, when you create it.
+Keys, install IDs and device keys are stored only as HMACs. The key is shown once, when you create it.
+`/admin` shows an 8-character prefix of each install's hash, never the install ID itself.
 Nothing is logged. Replies are `{status: ...}`: `ok`, `invalid_key`, `revoked`,
 `bound_elsewhere`, `rate_limited`.
 
@@ -69,6 +70,27 @@ Run everything in PowerShell, from the `server` folder.
    "Valid until ...". Using the same key on a second phone says "already used on another phone";
    use *Unbind* in `/admin` to move a key to a new phone, *Revoke* to switch it off (the phone
    loses Pro the next time it is online, within about a day).
+
+## Redeploy after a code change
+
+Secrets and the KV namespace stay as they are, so this is three commands from the `server` folder:
+
+```powershell
+cd E:\PAIDCHECK\server
+npm test
+npx wrangler deploy
+```
+
+Then open `https://<your-url>/admin`: your keys are still listed, and the Install column shows
+8-character codes instead of long IDs. No app update is needed.
+
+- **Existing bound keys keep working.** A key bound before the install-ID hashing change is upgraded
+  to the hash the next time that phone refreshes (within about a day); the admin already shows it hashed.
+- **Old free-check records** keep a raw install ID until they expire (8 weeks) or are used again; /admin
+  shows them hashed meanwhile.
+- **Do not change `HMAC_SECRET`.** Key IDs, device keys and install hashes all depend on it.
+- **Rolling back after the upgrade:** older code cannot read hashed installs, so phones that already
+  upgraded will see "already used on another phone". Use *Unbind* in `/admin` for those keys.
 
 ## Test it before deploying
 

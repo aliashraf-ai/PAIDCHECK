@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../actions/action_result.dart';
@@ -19,27 +19,39 @@ Future<void> openResolveConflict(
 }) async {
   final conflict = o.conflict;
   final payment = o.payment;
-  final a = o.otherClaimant;
-  if (conflict == null || payment == null || a == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("This conflict can't be opened now.")),
-    );
+  final other = o.otherClaimant;
+  if (conflict == null || payment == null || other == null) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text("This conflict can't be opened now.")));
     return;
   }
+  // Order A is the earlier order, B the newer; the choice is relative to that,
+  // whichever of the two this check is.
+  final thisIsA = conflict.checkAId == o.check.id;
   String detail(ScreenshotCheck c) =>
       '${formatRs(c.receiptAmountPaisa ?? payment.amountPaisa)} · ${displayName(c.receiptPayerName)}';
-  await Navigator.of(context).push(MaterialPageRoute<void>(
-    builder: (ctx) => ResolveConflictScreen(
-      amountPaisa: payment.amountPaisa,
-      from: displayName(payment.senderName),
-      via: networkLabel(payment.network.id),
-      orderA: OrderView(label: 'Order A', detail: detail(a)),
-      orderB: OrderView(label: 'Order B', detail: detail(o.check), thisCheck: true),
-      onResolve: (choice) async {
-        final r = await ref.read(checkActionsProvider).resolveConflict.run(conflict.id, choice);
-        if (ctx.mounted) Navigator.of(ctx).pop();
-        if (r is ActionDone) onResolved();
-      },
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (ctx) => ResolveConflictScreen(
+        amountPaisa: payment.amountPaisa,
+        from: displayName(payment.senderName),
+        via: networkLabel(payment.network.id),
+        orderA: OrderView(
+          label: 'Order A',
+          detail: detail(thisIsA ? o.check : other),
+          thisCheck: thisIsA,
+        ),
+        orderB: OrderView(
+          label: 'Order B',
+          detail: detail(thisIsA ? other : o.check),
+          thisCheck: !thisIsA,
+        ),
+        onResolve: (choice) async {
+          final r = await ref.read(checkActionsProvider).resolveConflict.run(conflict.id, choice);
+          if (ctx.mounted) Navigator.of(ctx).pop();
+          if (r is ActionDone) onResolved();
+        },
+      ),
     ),
-  ));
+  );
 }

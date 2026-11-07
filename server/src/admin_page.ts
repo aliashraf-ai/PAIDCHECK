@@ -21,9 +21,9 @@ export const ADMIN_PAGE = `<!doctype html>
 <h1>PaidCheck licenses</h1>
 <form id="make"><input id="label" placeholder="Who is it for? (e.g. Ahmed, Gulberg shop)" maxlength="60"><button>Create key</button></form>
 <div id="fresh">New key (shown once, copy it now): <code id="newkey"></code></div>
-<div class="wrap"><table><thead><tr><th>Label</th><th>Key ID</th><th>Status</th><th>Install</th><th>Created</th><th>Last seen</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="wrap"><table><thead><tr><th>Label</th><th>Key ID</th><th>Status</th><th>Install (hash)</th><th>Created</th><th>Last seen</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
 <h1 style="margin-top:28px">Free checks <span id="freeTotal" style="font-weight:400;font-size:14px"></span></h1>
-<div class="wrap"><table><thead><tr><th>Week starting (Mon, PKT)</th><th>Phone</th><th>Used</th><th>Last install</th><th>Last used</th></tr></thead><tbody id="free"></tbody></table></div>
+<div class="wrap"><table><thead><tr><th>Week starting (Mon, PKT)</th><th>Phone</th><th>Used</th><th>Last install (hash)</th><th>Last used</th></tr></thead><tbody id="free"></tbody></table></div>
 <script>
 const H={'x-admin':'1','content-type':'application/json'};
 const when=t=>t?new Date(t).toLocaleString():'-';
@@ -37,7 +37,7 @@ async function load(){
   for(const k of rows){const tr=document.createElement('tr');
     cell(tr,k.label||'(no label)');cell(tr,k.id.slice(0,10),'mono');
     cell(tr,k.status,'s-'+k.status.replace(' ','-'));
-    cell(tr,k.install?k.install.slice(0,12)+'...':'-','mono');
+    cell(tr,k.install||'-','mono');
     cell(tr,when(k.createdAt));cell(tr,when(k.lastSeen));
     const a=document.createElement('td');
     if(!k.revoked){act(a,'Revoke','/admin/api/keys/'+k.id+'/revoke','Revoke this key? Pro turns off on that phone within a day.');}
@@ -53,7 +53,7 @@ async function loadFree(){
     cell(tr,new Date(r.week).toLocaleDateString()+(r.week===d.currentWeek?' (this week)':''));
     cell(tr,r.device.slice(0,10),'mono');
     cell(tr,r.used+' / '+d.max,r.used>=d.max?'s-revoked':'');
-    cell(tr,r.lastInstall.slice(0,12)+'...','mono');cell(tr,when(r.lastAt));body.appendChild(tr);}
+    cell(tr,r.lastInstall,'mono');cell(tr,when(r.lastAt));body.appendChild(tr);}
 }
 document.getElementById('make').onsubmit=async e=>{e.preventDefault();
   const r=await call('/admin/api/keys',{label:document.getElementById('label').value});

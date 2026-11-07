@@ -29,12 +29,14 @@ class VerdictStyle {
   /// [amount] fills the `{amount}` slot in verdict 3's subtitle, and
   /// [mismatch] / [holdDispatch] pick the variants of verdicts 7 and 2;
   /// [gap] is verdict 6 caused by a tracking gap rather than the setup date.
+  /// [linked] is verdict 2 once the payment has been linked to the order.
   static VerdictStyle of(
     VerdictCode state, {
     String amount = 'Rs 0',
     bool mismatch = false,
     bool holdDispatch = false,
     bool gap = false,
+    bool linked = false,
   }) {
     switch (state) {
       case VerdictCode.verifiedMatch:
@@ -43,8 +45,7 @@ class VerdictStyle {
           tint: AppColors.verifiedTint,
           icon: LucideIcons.check,
           title: 'Payment received',
-          subtitle:
-              'This exact payment arrived on this phone. Go ahead with the order.',
+          subtitle: 'This exact payment arrived on this phone. Go ahead with the order.',
         );
       case VerdictCode.likelyMatch:
         return VerdictStyle(
@@ -54,6 +55,8 @@ class VerdictStyle {
           title: 'Bank transfer matched',
           subtitle: holdDispatch
               ? 'Large amount — confirm it in your bank app before delivering'
+              : linked
+              ? "Matched by amount and the sender's full name. It is linked to this order."
               : "Matched by amount and the sender's full name. Link it to this order.",
         );
       case VerdictCode.multipleCandidates:
@@ -80,8 +83,7 @@ class VerdictStyle {
           tint: AppColors.conflictTint,
           icon: LucideIcons.lock,
           title: 'Two orders, one payment',
-          subtitle:
-              'This payment is already linked to another order. Both are on hold until the owner decides.',
+          subtitle: 'This payment is already linked to another order. Both are on hold until the owner decides.',
         );
       case VerdictCode.predatesLedger:
         if (gap) {
@@ -90,8 +92,7 @@ class VerdictStyle {
             tint: AppColors.predatesTint,
             icon: LucideIcons.history,
             title: "Can't be checked here",
-            subtitle:
-                "PaidCheck wasn't listening when this was sent, so it may have missed the payment. Look in your bank app.",
+            subtitle: "PaidCheck wasn't listening when this was sent, so it may have missed the payment. Look in your bank app.",
           );
         }
         return const VerdictStyle(
@@ -99,8 +100,7 @@ class VerdictStyle {
           tint: AppColors.predatesTint,
           icon: LucideIcons.history,
           title: 'Sent before setup',
-          subtitle:
-              "This payment is from before PaidCheck was set up, so it can't be checked here. Look in your bank app.",
+          subtitle: "This payment is from before PaidCheck was set up, so it can't be checked here. Look in your bank app.",
         );
       case VerdictCode.noPaymentFound:
         return mismatch
@@ -109,16 +109,14 @@ class VerdictStyle {
                 tint: AppColors.noneTint,
                 icon: LucideIcons.scale,
                 title: "Amount doesn't match",
-                subtitle:
-                    'The payment is real, but the screenshot shows a different amount. Do not deliver.',
+                subtitle: 'The payment is real, but the screenshot shows a different amount. Do not deliver.',
               )
             : const VerdictStyle(
                 color: AppColors.none,
                 tint: AppColors.noneTint,
                 icon: LucideIcons.searchX,
                 title: 'No payment found yet',
-                subtitle:
-                    'Nothing matching has arrived on this phone yet. Wait before delivering.',
+                subtitle: 'Nothing matching has arrived on this phone yet. Wait before delivering.',
               );
     }
   }

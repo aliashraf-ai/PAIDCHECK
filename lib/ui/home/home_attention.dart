@@ -36,6 +36,30 @@ class AttentionRow extends StatelessWidget {
         AppColors.likely,
         AppColors.likelyTint,
       ),
+      (_, VerdictCode.verifiedMatch) => (
+        'Payment found — confirm the order',
+        LucideIcons.circleCheck,
+        AppColors.verified,
+        AppColors.verifiedTint,
+      ),
+      (_, VerdictCode.likelyMatch) => (
+        'Transfer found — link it to the order',
+        LucideIcons.link,
+        AppColors.likely,
+        AppColors.likelyTint,
+      ),
+      (_, VerdictCode.receiptAlreadyFulfilled) => (
+        'Screenshot already used',
+        LucideIcons.copy,
+        AppColors.used,
+        AppColors.usedTint,
+      ),
+      (_, VerdictCode.predatesLedger) => (
+        "Couldn't check — verify by hand",
+        LucideIcons.clock,
+        AppColors.predates,
+        AppColors.predatesTint,
+      ),
       _ => ('Waiting for payment', LucideIcons.searchX, AppColors.none, AppColors.noneTint),
     };
 

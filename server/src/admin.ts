@@ -1,5 +1,7 @@
 import { safeEqual } from './crypto.ts';
-import { type Env, type KeyRecord, generateKey, keyId, kvName, loadRecord, saveRecord } from './license.ts';
+import {
+  type Env, type KeyRecord, generateKey, installRef, keyId, kvName, loadRecord, saveRecord, shortId,
+} from './license.ts';
 import { ADMIN_PAGE } from './admin_page.ts';
 import { FREE_PER_WEEK, listFree, weekStartMs } from './free.ts';
 
@@ -38,7 +40,9 @@ async function listKeys(env: Env) {
       const rec = await loadRecord(env, id);
       if (!rec) continue;
       const status = rec.revoked ? 'revoked' : rec.install ? 'in use' : 'unused';
-      rows.push({ ...rec, id, status });
+      // `install` is shown as a short hash prefix only, never the stored value or a raw ID.
+      const install = rec.install ? shortId(await installRef(env, rec.install)) : null;
+      rows.push({ ...rec, install, id, status });
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);

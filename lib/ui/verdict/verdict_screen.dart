@@ -22,6 +22,11 @@ class VerdictScreen extends StatelessWidget {
   final VoidCallback? onEditDetails;
   final String editLabel;
 
+  /// "Dismiss this check": takes it out of Needs attention (it stays in
+  /// History). Only given when a check is reopened from Needs attention, so a
+  /// fresh verdict keeps the exact PRD actions. Null hides it.
+  final VoidCallback? onDismiss;
+
   final ScreenSecurity security;
 
   const VerdictScreen({
@@ -30,6 +35,7 @@ class VerdictScreen extends StatelessWidget {
     required this.onAction,
     this.onEditDetails,
     this.editLabel = 'Edit details',
+    this.onDismiss,
     this.security = const ChannelHost(),
   });
 
@@ -41,6 +47,7 @@ class VerdictScreen extends StatelessWidget {
       mismatch: data.mismatch,
       holdDispatch: data.holdDispatch,
       gap: data.gap,
+      linked: data.linked,
     );
 
     return SecureScope(
@@ -84,6 +91,16 @@ class VerdictScreen extends StatelessWidget {
                               onPressed: onEditDetails,
                               icon: const Icon(LucideIcons.pencil, size: 16),
                               label: Text(editLabel),
+                            ),
+                          ),
+                        if (onDismiss != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: onDismiss,
+                              style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
+                              icon: const Icon(LucideIcons.x, size: 16),
+                              label: const Text('Dismiss this check'),
                             ),
                           ),
                       ],

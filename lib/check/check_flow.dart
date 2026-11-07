@@ -215,10 +215,15 @@ class CheckFlow {
 
     ScreenshotCheck? other;
     Conflict? conflict;
-    if (check.verdict == VerdictCode.conflictAlreadyClaimed && payment != null) {
+    // A frozen check is on one side of a conflict (the earlier order or the new
+    // one); `other` is whichever order is on the opposite side.
+    final inConflict = check.verdict == VerdictCode.conflictAlreadyClaimed || check.status == CheckStatus.frozen;
+    if (inConflict && payment != null) {
       conflict = await _conflicts.openFor(payment.id);
-      final holder = conflict?.checkAId ?? payment.claimedByCheckId;
-      if (holder != null && holder != checkId) other = await _checks.byId(holder);
+      final otherId = conflict == null
+          ? payment.claimedByCheckId
+          : (conflict.checkAId == checkId ? conflict.checkBId : conflict.checkAId);
+      if (otherId != null && otherId != checkId) other = await _checks.byId(otherId);
     }
     return CheckOutcome(
       check: check,

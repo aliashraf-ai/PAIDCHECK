@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../actions/action_result.dart';
-import '../../core/models/models.dart';
 import '../../state/providers.dart';
 import '../check/check_flow_screen.dart';
-import '../verdict/owner_pin_sheet.dart';
 import '../history/check_detail_screen.dart';
 import '../history/history_screen.dart';
 import '../home/home_screen.dart';
@@ -63,40 +60,40 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   }
 
   void _openPaywall() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PaywallScreen(
-        onEnterKey: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const LicenseKeyScreen()),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PaywallScreen(
+          onEnterKey: () =>
+              Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => const LicenseKeyScreen())),
         ),
       ),
-    ));
+    );
   }
 
+  /// A check that still needs something (waiting, linked, or on hold) opens on
+  /// its own actions, so it can be rechecked, confirmed, resolved or dismissed.
+  /// A finished one (fulfilled or rejected) opens the read-only details.
   void _openCheck(CheckView check) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CheckDetailScreen(
-        check: check,
-        onUnlink: check.status == CheckStatus.claimed ? () => _unlink(check) : null,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => check.needsAction
+            ? CheckFlowScreen.resume(checkId: check.id, onFinish: () => Navigator.of(ctx).pop())
+            : CheckDetailScreen(check: check),
       ),
-    ));
+    );
   }
 
   void _pickFromGallery() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (ctx) => CheckFlowScreen(
-        source: (s) => s.pickFromGallery(),
-        nextSource: (s) => s.pickFromGallery(),
-        onFinish: () => Navigator.of(ctx).pop(),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => CheckFlowScreen(
+          source: (s) => s.pickFromGallery(),
+          nextSource: (s) => s.pickFromGallery(),
+          onFinish: () => Navigator.of(ctx).pop(),
+        ),
       ),
-    ));
-  }
-
-  /// Owner PIN, then the claimed check is released and its payment unlinked.
-  Future<void> _unlink(CheckView check) async {
-    if (!await showOwnerPinSheet(context, message: 'Unlinking a payment is an owner action.')) return;
-    final r = await ref.read(checkActionsProvider).unlink.run(check.id);
-    if (!mounted) return;
-    if (r is ActionDone) Navigator.of(context).pop(); // back from the detail screen
+    );
   }
 
   @override

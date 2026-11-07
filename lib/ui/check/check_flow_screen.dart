@@ -10,13 +10,12 @@ import '../../core/models/models.dart';
 import '../../state/providers.dart';
 import '../history/check_detail_screen.dart';
 import '../kit/kit.dart';
-import '../verdict/order_confirmed_screen.dart';
 import '../verdict/owner_pin_sheet.dart';
 import '../verdict/verdict_data_builder.dart';
 import '../verdict/verdict_screen.dart';
 import '../view_models.dart';
+import 'check_flow_owner.dart';
 import 'check_flow_support.dart';
-import 'owner_prompts.dart';
 import 'resolve_flow.dart';
 import 'reading_screen.dart';
 import 'review_screen.dart';
@@ -34,7 +33,20 @@ class CheckFlowScreen extends ConsumerStatefulWidget {
   /// Leave the flow: close the screen, or finish the share task back to the chat.
   final VoidCallback onFinish;
 
-  const CheckFlowScreen({super.key, required this.source, required this.onFinish, this.nextSource});
+  /// Set when an already stored check is reopened (Needs attention, History).
+  final int? resumeCheckId;
+
+  const CheckFlowScreen({super.key, required this.source, required this.onFinish, this.nextSource})
+    : resumeCheckId = null;
+
+  /// Reopens a stored check on the actions its status allows, with a way to dismiss it.
+  const CheckFlowScreen.resume({super.key, required int checkId, required this.onFinish})
+    : source = _noImage,
+      nextSource = null,
+      resumeCheckId = checkId;
+
+  static Future<ImageIntake> _noImage(ImageSource _) async =>
+      const ImageIntake.failed(ImageIntakeError.nothing);
 
   @override
   ConsumerState<CheckFlowScreen> createState() => _CheckFlowScreenState();
@@ -54,7 +66,21 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
   @override
   void initState() {
     super.initState();
-    _start(widget.source);
+    final id = widget.resumeCheckId;
+    if (id != null) {
+      _open(id);
+    } else {
+      _start(widget.source);
+    }
+  }
+
+  /// A stored check, straight to its screen.
+  Future<void> _open(int id) async {
+    setState(() => _step = 2);
+    final out = await (await _flow).outcome(id);
+    if (!mounted) return;
+    if (out == null) return widget.onFinish();
+    _show(out);
   }
 
   void _tell(String text) {
@@ -168,6 +194,11 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
     }
   }
 
+  Future<void> _dismiss(CheckOutcome o) async {
+    final r = await dismissCheck(context, ref, o);
+    if (r != null && mounted) await _apply(r, done: (_) => widget.onFinish());
+  }
+
   Future<void> _confirmed(ScreenshotCheck check) async {
     await _reload(check.id);
     if (mounted) setState(() => _phase = _Phase.confirmed);
@@ -187,10 +218,11 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
       case VerdictAction.linkPayment || VerdictAction.linkAndHold:
         await _apply(await act.claimLock.run(id), done: leave);
       case VerdictAction.ownerConfirmInBank:
-        if (!await confirmInBankThenPin(context)) return;
-        var r = await act.claimLock.run(id);
-        if (r is ActionDone) r = await act.markFulfilled.run(id, ownerConfirmed: true);
-        await _apply(r, done: _confirmed);
+        final r = await confirmInBankAndFulfil(context, ref, o);
+        if (r != null) await _apply(r, done: _confirmed);
+      case VerdictAction.unlinkPayment:
+        final r = await unlinkWithPin(context, ref, o);
+        if (r != null) await _apply(r, done: (c) => _reload(c.id));
       case VerdictAction.checkAgain:
         setState(() {
           _phase = _Phase.reading;
@@ -199,19 +231,8 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
         final again = await (await _flow).recheck(id);
         if (again != null) _show(again);
       case VerdictAction.ownerPickPayment:
-        final view = buildVerdictData(o, ref.read(settingsProvider).value ?? AppSettings.defaults);
-        final i = await pickPayment(context, view.candidates);
-        if (i == null || !mounted) return;
-        const verified = 'I verified this payment in my bank app';
-        if (!await confirmInBankThenPin(
-          context,
-          title: 'Pick the payment',
-          body: 'Only pick it after checking in your bank app.',
-          button: verified,
-        )) {
-          return;
-        }
-        await _apply(await act.claimLock.run(id, paymentId: o.candidates[i].id), done: leave);
+        final r = await pickPaymentAndClaim(context, ref, o);
+        if (r != null) await _apply(r, done: leave);
       case VerdictAction.rejectScreenshot:
         await _apply(await act.reject.run(id), done: leave);
       case VerdictAction.viewOriginalOrder:
@@ -245,13 +266,8 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
 
       case _Phase.review:
         final seed = _seed!;
-        return ReviewScreen(
-          initialAmountPaisa: seed.fields.amountPaisa,
-          initialTid: seed.fields.tid,
-          initialName: seed.fields.payerName == null ? null : displayName(seed.fields.payerName),
-          network: seed.fields.network == null ? null : networkLabel(seed.fields.network!.id),
-          tidUnclear: seed.tidUnclear,
-          debugText: seed.debugText,
+        return reviewScreenFor(
+          seed,
           onBack: seed.parent != null && _outcome != null
               ? () => setState(() => _phase = _Phase.verdict)
               : widget.onFinish,
@@ -269,6 +285,9 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
           onAction: _onAction,
           security: ref.read(screenSecurityProvider),
           onEditDetails: canEdit ? () => _edit(o) : null,
+          onDismiss: widget.resumeCheckId != null && o.check.status != CheckStatus.rejected
+              ? () => _dismiss(o)
+              : null,
           editLabel: (plan?.isPro ?? true)
               ? 'Edit details'
               : 'Editing starts a new check ($left left this week)',
@@ -277,25 +296,15 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
       case _Phase.confirmed:
         final o = _outcome!;
         final next = widget.nextSource;
-        return OrderConfirmedScreen(
-          amountPaisa: o.payment?.amountPaisa ?? o.check.receiptAmountPaisa ?? 0,
-          payerName: displayName(o.payment?.senderName ?? o.check.receiptPayerName),
-          orderNote: o.check.orderNote,
+        return confirmedScreenFor(
+          o,
           confirmedAt: ref.read(trustedClockProvider).nowMillis(),
-          transactionId: o.check.receiptTid,
           onNext: next == null ? widget.onFinish : () => _start(next),
           onHome: widget.onFinish,
         );
 
       case _Phase.message:
-        return ScreenFrame(
-          title: 'PaidCheck',
-          actions: [AppButton(label: 'Close', onPressed: widget.onFinish)],
-          children: [
-            const SizedBox(height: 40),
-            Text(_message, style: AppText.h2),
-          ],
-        );
+        return messageScreenFor(_message, onClose: widget.onFinish);
     }
   }
 }

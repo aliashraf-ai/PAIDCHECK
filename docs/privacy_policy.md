@@ -47,8 +47,9 @@ What is sent:
 | **Hashed device ID** (a one-way scrambled value made from your phone's Android ID; the real Android ID is never sent) | To count free checks per phone, so clearing data or reinstalling does not reset them. |
 
 What the server keeps:
-- For a license key: the key is stored only in scrambled (HMAC) form, together with a label the developer gave it, when it was created, whether it is revoked, which install ID it is bound to, and when it was last used.
-- For free checks: the hashed device ID is scrambled again (HMAC) before storing, with the week, how many free checks were used, the most recent install ID and the first and last time used. These records expire automatically after 8 weeks.
+- For a license key: the key and the install ID it is bound to are stored only in scrambled (HMAC) form, together with a label the developer gave the key, when it was created, whether it is revoked, and when it was last used.
+- For free checks: the hashed device ID and the install ID are both scrambled again (HMAC) before storing, with the week, how many free checks were used, and the first and last time used. These records expire automatically after 8 weeks.
+- The raw install ID is not stored on the server. The developer's admin page shows only a short prefix of the scrambled value.
 - Your connection's IP address is used only to slow down repeated wrong-key attempts. It is stored as a one-way hash for at most one hour.
 - The server does not log request contents.
 

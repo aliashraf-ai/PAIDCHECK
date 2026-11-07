@@ -5,14 +5,14 @@ library;
 import '../core/models/models.dart';
 
 VerdictCode verdictStateOf(VerdictCode c) => switch (c) {
-      VerdictCode.verifiedMatch => VerdictCode.verifiedMatch,
-      VerdictCode.likelyMatch => VerdictCode.likelyMatch,
-      VerdictCode.multipleCandidates => VerdictCode.multipleCandidates,
-      VerdictCode.receiptAlreadyFulfilled => VerdictCode.receiptAlreadyFulfilled,
-      VerdictCode.conflictAlreadyClaimed => VerdictCode.conflictAlreadyClaimed,
-      VerdictCode.predatesLedger => VerdictCode.predatesLedger,
-      VerdictCode.noPaymentFound => VerdictCode.noPaymentFound,
-    };
+  VerdictCode.verifiedMatch => VerdictCode.verifiedMatch,
+  VerdictCode.likelyMatch => VerdictCode.likelyMatch,
+  VerdictCode.multipleCandidates => VerdictCode.multipleCandidates,
+  VerdictCode.receiptAlreadyFulfilled => VerdictCode.receiptAlreadyFulfilled,
+  VerdictCode.conflictAlreadyClaimed => VerdictCode.conflictAlreadyClaimed,
+  VerdictCode.predatesLedger => VerdictCode.predatesLedger,
+  VerdictCode.noPaymentFound => VerdictCode.noPaymentFound,
+};
 
 /// One row in History (§10.2 item 8).
 class CheckView {
@@ -51,26 +51,23 @@ class CheckView {
   });
 
   factory CheckView.fromCheck(ScreenshotCheck c) => CheckView(
-        id: c.id,
-        createdAt: c.createdAt,
-        verdict: c.verdict,
-        status: c.status,
-        name: c.receiptPayerName,
-        amountPaisa: c.receiptAmountPaisa,
-        tid: c.receiptTid,
-        network: c.receiptNetwork,
-        orderNote: c.orderNote,
-        edited: c.fieldsEdited,
-        reason: c.verdictReason,
-        evaluatedAt: c.lastEvaluatedAt,
-        // §9.4 MarkUsed leaves the check fulfilled for a "predates" verdict.
-        markedUsed: c.status == CheckStatus.fulfilled &&
-            c.verdict == VerdictCode.predatesLedger,
-      );
+    id: c.id,
+    createdAt: c.createdAt,
+    verdict: c.verdict,
+    status: c.status,
+    name: c.receiptPayerName,
+    amountPaisa: c.receiptAmountPaisa,
+    tid: c.receiptTid,
+    network: c.receiptNetwork,
+    orderNote: c.orderNote,
+    edited: c.fieldsEdited,
+    reason: c.verdictReason,
+    evaluatedAt: c.lastEvaluatedAt,
+    // §9.4 MarkUsed leaves the check fulfilled for a "predates" verdict.
+    markedUsed: c.status == CheckStatus.fulfilled && c.verdict == VerdictCode.predatesLedger,
+  );
   bool get needsAction =>
-      status == CheckStatus.open ||
-      status == CheckStatus.frozen ||
-      status == CheckStatus.claimed;
+      status == CheckStatus.open || status == CheckStatus.frozen || status == CheckStatus.claimed;
 }
 
 /// A payment option shown on verdict 3 ("2 payments look the same").
@@ -79,11 +76,7 @@ class CandidateView {
   final int amountPaisa;
   final String detail;
 
-  const CandidateView({
-    required this.name,
-    required this.amountPaisa,
-    required this.detail,
-  });
+  const CandidateView({required this.name, required this.amountPaisa, required this.detail});
 }
 
 /// One of the orders competing for a payment (verdict 5, Resolve conflict).
@@ -92,11 +85,7 @@ class OrderView {
   final String detail;
   final bool thisCheck;
 
-  const OrderView({
-    required this.label,
-    required this.detail,
-    this.thisCheck = false,
-  });
+  const OrderView({required this.label, required this.detail, this.thisCheck = false});
 }
 
 /// Label/value pair inside a card section.
@@ -107,6 +96,10 @@ class VerdictScreenData {
   final VerdictCode state;
   final bool holdDispatch;
   final bool mismatch;
+
+  /// The payment is already linked to this order (check status `claimed`), so
+  /// the screen offers Confirm order or Unlink, never "Link payment" again.
+  final bool linked;
 
   /// Verdict 6 because PaidCheck wasn't listening at that time.
   final bool gap;
@@ -142,6 +135,7 @@ class VerdictScreenData {
     required this.amountPaisa,
     this.holdDispatch = false,
     this.mismatch = false,
+    this.linked = false,
     this.gap = false,
     this.edited = false,
     this.ceilingPaisa = 500000,
@@ -168,6 +162,7 @@ enum VerdictAction {
   rejectScreenshot,
   viewOriginalOrder,
   ownerChooseOrder,
+  unlinkPayment,
   markUsed,
   notNow,
   backToHome,
