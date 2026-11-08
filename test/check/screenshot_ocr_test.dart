@@ -23,16 +23,17 @@ class _FakeOcr implements OcrEngine {
   _FakeOcr(this.lines);
 
   @override
-  Future<List<String>> recogniseLines(Uint8List imageBytes) async {
+  Future<List<OcrLine>> recogniseLines(Uint8List imageBytes) async {
     if (lines == null) throw StateError('engine crashed with text: Rs 98,765');
-    return lines!;
+    return [for (final l in lines!) OcrLine(l)];
   }
 }
 
 void main() {
   test('1 · every receipt fixture extracts exactly what it expects (incl. balance, two TIDs, two amounts, compressed OCR)', () {
-    final fixtures = (jsonDecode(File('test/fixtures/receipts/receipt_fixtures.json').readAsStringSync()) as List)
-        .cast<Map<String, dynamic>>();
+    final fixtures = (jsonDecode(
+      File('test/fixtures/receipts/receipt_fixtures.json').readAsStringSync(),
+    ) as List).cast<Map<String, dynamic>>();
     expect(fixtures.length, greaterThanOrEqualTo(5));
 
     for (final f in fixtures) {
@@ -40,26 +41,38 @@ void main() {
       final e = f['expected'] as Map<String, dynamic>;
       final out = extractor(offset: 300).extractText(f['ocr_text'] as String);
 
-      expect(out.fields.network, PaymentNetwork.fromString(e['network'] as String), reason: '$id network');
+      expect(
+        out.fields.network,
+        PaymentNetwork.fromString(e['network'] as String),
+        reason: '$id network',
+      );
       expect(out.fields.tid, e['tid'], reason: '$id tid');
       expect(out.fields.amountPaisa, e['amount_paisa'], reason: '$id amount');
       expect(out.fields.payerName, normaliseName(e['payer_name'] as String?), reason: '$id name');
       expect(out.fields.payerDigits, e['payer_digits'], reason: '$id digits');
       expect(out.fields.receiptTime != null, e['receipt_time_approx'], reason: '$id time');
       if (e.containsKey('ambiguous')) {
-        expect(out.ambiguous.map((a) => a.name).toSet(), (e['ambiguous'] as List).toSet(), reason: '$id ambiguous');
+        expect(
+          out.ambiguous.map((a) => a.name).toSet(),
+          (e['ambiguous'] as List).toSet(),
+          reason: '$id ambiguous',
+        );
       }
     }
   });
 
   test('2 · never guesses: a balance is not an amount, conflicting values are dropped and flagged, junk reads as nothing', () {
     // Only a balance on the screen: no amount at all.
-    final onlyBalance = extractor().extractText('JazzCash\nBalance: Rs 98,765.00\nAvailable balance Rs 98,765');
+    final onlyBalance = extractor().extractText(
+      'JazzCash\nBalance: Rs 98,765.00\nAvailable balance Rs 98,765',
+    );
     expect(onlyBalance.fields.amountPaisa, isNull);
     expect(onlyBalance.fastPath, isFalse);
 
     // Two different names, two different TIDs: both dropped, flagged.
-    final conflict = extractor().extractText('Easypaisa\nAmount: Rs 100\nFrom: Ali\nSender: Sara\nTID: AAA111222\nTrx ID: BBB333444');
+    final conflict = extractor().extractText(
+      'Easypaisa\nAmount: Rs 100\nFrom: Ali\nSender: Sara\nTID: AAA111222\nTrx ID: BBB333444',
+    );
     expect(conflict.fields.payerName, isNull);
     expect(conflict.fields.tid, isNull);
     expect(conflict.ambiguous, containsAll([ReceiptField.payerName, ReceiptField.tid]));
@@ -67,11 +80,20 @@ void main() {
     expect(conflict.fields.amountPaisa, 10000);
 
     // The same TID printed twice is one TID, not an ambiguity.
-    expect(extractor().extractText('JazzCash\nTID: AAA111222\nTransaction ID: aaa-111-222').fields.tid, 'AAA111222');
+    expect(
+      extractor().extractText('JazzCash\nTID: AAA111222\nTransaction ID: aaa-111-222').fields.tid,
+      'AAA111222',
+    );
 
     // Masked digits are kept exactly as shown; an unrelated "Account" line is not a value.
-    expect(extractor().extractText('Easypaisa\nMobile: 0345****567').fields.payerDigits, '0345****567');
-    expect(extractor().extractText('JazzCash\nTo: My Account\nTID: AAA111222').fields.payerDigits, isNull);
+    expect(
+      extractor().extractText('Easypaisa\nMobile: 0345****567').fields.payerDigits,
+      '0345****567',
+    );
+    expect(
+      extractor().extractText('JazzCash\nTo: My Account\nTID: AAA111222').fields.payerDigits,
+      isNull,
+    );
 
     // Nothing recognisable: everything null, nothing flagged.
     final junk = extractor().extractText('hello world\n12:30\n???');
@@ -83,16 +105,26 @@ void main() {
   });
 
   test('3 · receipt time: rule formats, local offset to UTC, impossible dates skipped, two different times flagged', () {
-    int utc(int y, int mo, int d, int h, int mi, [int s = 0]) => DateTime.utc(y, mo, d, h, mi, s).millisecondsSinceEpoch;
+    int utc(int y, int mo, int d, int h, int mi, [int s = 0]) =>
+        DateTime.utc(y, mo, d, h, mi, s).millisecondsSinceEpoch;
 
-    expect(parseReceiptTimes('Date: 20/10/2026 14:30', 'dd/MM/yyyy HH:mm', 0), [utc(2026, 10, 20, 14, 30)]);
-    expect(parseReceiptTimes('20 Oct 2026, 14:30', 'dd MMM yyyy, HH:mm', 300), [utc(2026, 10, 20, 9, 30)],
-        reason: 'PKT (+5) is five hours ahead of UTC');
-    expect(parseReceiptTimes('18/10/2026 10:02:11', 'dd/MM/yyyy HH:mm:ss', 0), [utc(2026, 10, 18, 10, 2, 11)]);
+    expect(parseReceiptTimes('Date: 20/10/2026 14:30', 'dd/MM/yyyy HH:mm', 0), [
+      utc(2026, 10, 20, 14, 30),
+    ]);
+    expect(parseReceiptTimes('20 Oct 2026, 14:30', 'dd MMM yyyy, HH:mm', 300), [
+      utc(2026, 10, 20, 9, 30),
+    ], reason: 'PKT (+5) is five hours ahead of UTC');
+    expect(parseReceiptTimes('18/10/2026 10:02:11', 'dd/MM/yyyy HH:mm:ss', 0), [
+      utc(2026, 10, 18, 10, 2, 11),
+    ]);
     expect(parseReceiptTimes('31/02/2026 14:30', 'dd/MM/yyyy HH:mm', 0), isEmpty);
     expect(parseReceiptTimes('20/10/2026 25:30', 'dd/MM/yyyy HH:mm', 0), isEmpty);
     expect(parseReceiptTimes('20 Foo 2026, 14:30', 'dd MMM yyyy, HH:mm', 0), isEmpty);
-    expect(parseReceiptTimes('120/10/2026 14:30', 'dd/MM/yyyy HH:mm', 0), isEmpty, reason: 'digits must not be partial');
+    expect(
+      parseReceiptTimes('120/10/2026 14:30', 'dd/MM/yyyy HH:mm', 0),
+      isEmpty,
+      reason: 'digits must not be partial',
+    );
 
     final two = extractor().extractText('JazzCash\n20/10/2026 14:30\n21/10/2026 09:00');
     expect(two.fields.receiptTime, isNull);
@@ -130,7 +162,10 @@ void main() {
     expect(fast('JazzCash\nAmount: Rs 100\nAmount: Rs 200\nFrom: Ali'), isFalse);
 
     // Network: one keyword hit → that network; none → null; two → null and flagged.
-    expect(extractor().extractText('Easypaisa\nAmount: Rs 1').fields.network, PaymentNetwork.easypaisa);
+    expect(
+      extractor().extractText('Easypaisa\nAmount: Rs 1').fields.network,
+      PaymentNetwork.easypaisa,
+    );
     final none = extractor().extractText('Amount: Rs 1');
     expect(none.fields.network, isNull);
     expect(none.ambiguous, isNot(contains(ReceiptField.network)));
@@ -148,54 +183,70 @@ void main() {
   });
 
   test('6 · common TID and sender labels are accepted on any network, same line or next line', () {
-    for (final label in ['TID', 'Trx ID', 'Txn ID', 'Transaction ID', 'Ref', 'Reference No', 'Raast ID']) {
-      expect(extractor().extractText('Rs 100\n$label: ABC123456789').fields.tid, 'ABC123456789', reason: label);
-      expect(extractor().extractText('Rs 100\n$label\nabc123456789').fields.tid, 'ABC123456789', reason: '$label (next line)');
+    for (final label in [
+      'TID',
+      'Trx ID',
+      'Txn ID',
+      'Transaction ID',
+      'Ref',
+      'Reference No',
+      'Raast ID',
+    ]) {
+      expect(
+        extractor().extractText('Rs 100\n$label: ABC123456789').fields.tid,
+        'ABC123456789',
+        reason: label,
+      );
+      expect(
+        extractor().extractText('Rs 100\n$label\nabc123456789').fields.tid,
+        'ABC123456789',
+        reason: '$label (next line)',
+      );
     }
-    for (final label in ['From', 'Sender', 'Received from', 'Sent by', 'Name']) {
-      expect(extractor().extractText('Rs 100\n$label: Ahmed Khan').fields.payerName, normaliseName('Ahmed Khan'), reason: label);
+    for (final label in ['Source Acc. Title', 'From', 'Sender', 'Sent by', 'Paid by']) {
+      expect(
+        extractor().extractText('Rs 100\n$label: Ahmed Khan').fields.payerName,
+        normaliseName('Ahmed Khan'),
+        reason: label,
+      );
     }
     // Every network keeps the common labels after its own.
-    expect(_rules.forNetwork(PaymentNetwork.jazzcash)!.tidLabels, containsAll(['Transaction ID', 'Raast ID']));
+    expect(
+      _rules.forNetwork(PaymentNetwork.jazzcash)!.tidLabels,
+      containsAll(['Transaction ID', 'Raast ID']),
+    );
   });
 
-  test('7 · a bare name line near the amount is used only when it is the single clear candidate', () {
-    // The exact screenshot text: amount, TID line, then the name.
+  test('7 · a name is never guessed from a bare line, the header or a receiver-side label; only sender-side labels give one', () {
     final out = extractor().extractText('Rs 1,500.00\nTID: ABC123456789\nAhmed Khan');
     expect(out.fields.amountPaisa, 150000);
     expect(out.fields.tid, 'ABC123456789');
-    expect(out.fields.payerName, normaliseName('Ahmed Khan'));
-    expect(out.fastPath, isTrue);
+    expect(out.fields.payerName, isNull);
 
-    // A label always wins over a bare line.
-    expect(extractor().extractText('Rs 1,500.00\nFrom: Sara Ali\nAhmed Khan').fields.payerName, normaliseName('Sara Ali'));
-
-    // Two different candidates: nothing is guessed, and it is flagged.
-    final two = extractor().extractText('Ahmed Khan\nRs 1,500.00\nSara Ali');
-    expect(two.fields.payerName, isNull);
-    expect(two.ambiguous, contains(ReceiptField.payerName));
-
-    // Headings, labels, network names, single words, digits and far-away lines are not names.
     for (final text in [
-      'Rs 1,500.00\nTransaction Successful',
-      'Rs 1,500.00\nPayment Received',
-      'JazzCash\nRs 1,500.00',
-      'Rs 1,500.00\nAhmed',
-      'Rs 1,500.00\nAhmed Khan 0300',
-      'Rs 1,500.00\n12:30\n12/10/2026\n10:00 AM\nAhmed Khan',
-      'Ahmed Khan\nBalance: Rs 1,500.00',
+      'Ahmed Khan\nRs 1,500.00\nSara Ali',
+      'Rs 1,500.00\nDestination Acc. Title: Sara Ali',
+      'Rs 1,500.00\nTo: Sara Ali',
+      'Rs 1,500.00\nBeneficiary: Sara Ali',
+      'Rs 1,500.00\nAccount Name: Sara Ali',
+      'Rs 1,500.00\nName: Sara Ali',
     ]) {
       expect(extractor().extractText(text).fields.payerName, isNull, reason: text);
     }
-  });
 
+    // A sender-side label wins, with the receiver-side one beside it ignored.
+    final both = extractor().extractText(
+      'Rs 1,500.00\nSource Acc. Title: Ahmed Khan\nDestination Acc. Title: Sara Ali',
+    );
+    expect(both.fields.payerName, normaliseName('Ahmed Khan'));
+  });
   test('9 · a sender name stops at the first digit, currency word or TID label, and never takes a next line that shows an amount', () {
     String? nameOf(String text) => extractor().extractText(text).fields.payerName;
     final ahmed = normaliseName('Ahmed Khan');
 
     expect(nameOf('Payment received from Ahmed Khan Rs 1,500.00'), ahmed);
     expect(nameOf('Sent by Ahmed Khan Rs 1,500'), ahmed);
-    expect(nameOf('Name: Ahmed Khan PKR 1500'), ahmed);
+    expect(nameOf('Paid by: Ahmed Khan PKR 1500'), ahmed);
     expect(nameOf('From: Ahmed Khan (03001234567)'), ahmed);
     expect(nameOf('From: Ahmed Khan TID ABC123456789'), ahmed);
     expect(nameOf('From: Ahmed Khan ABC123456789'), ahmed);
@@ -208,10 +259,12 @@ void main() {
     // ...and a value that is only an amount or an ID is empty, not a name.
     expect(nameOf('From: Rs 1,500.00'), isNull);
     expect(nameOf('From: ABC123456789'), isNull);
-    // The bare-name fallback still finds a clear name line near the amount.
-    expect(nameOf('From Rs 1,500.00\nAhmed Khan'), ahmed);
     // No amount or ID text ever ends up inside a name.
-    for (final t in ['Received from Ahmed Khan Rs 1,500.00', 'Name: Ahmed Khan 03001234567', 'Sent by Ahmed Khan PKR 5']) {
+    for (final t in [
+      'Received from Ahmed Khan Rs 1,500.00',
+      'Paid by: Ahmed Khan 03001234567',
+      'Sent by Ahmed Khan PKR 5',
+    ]) {
       expect(nameOf(t), isNot(matches(RegExp(r'\d|\brs\b|\bpkr\b'))), reason: t);
     }
   });
@@ -223,7 +276,11 @@ void main() {
     final release = await ScreenshotReader(ocr: ocr, extractor: extractor()).read(bytes);
     expect(release.debugText, isNull);
 
-    final debug = await ScreenshotReader(ocr: ocr, extractor: extractor(), captureDebugText: true).read(bytes);
+    final debug = await ScreenshotReader(
+      ocr: ocr,
+      extractor: extractor(),
+      captureDebugText: true,
+    ).read(bytes);
     expect(debug.debugText, 'Rs 1,500.00\nTID: ABC123456789');
     expect(debug.toString(), isNot(contains('1,500')));
   });

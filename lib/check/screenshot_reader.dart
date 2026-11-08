@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'image_hash.dart';
 import 'ocr_engine.dart';
 import 'receipt_extractor.dart';
+import 'receipt_rows.dart';
 
 class ScreenshotReading {
   final ReceiptExtraction extraction;
@@ -42,7 +43,7 @@ class ScreenshotReader {
     final sha = await imageSha256(imageBytes);
     List<String>? lines;
     try {
-      lines = await _ocr.recogniseLines(imageBytes);
+      lines = rebuildRows(await _ocr.recogniseLines(imageBytes));
       return ScreenshotReading(
         extraction: _extractor.extract(lines),
         imageSha256: sha,

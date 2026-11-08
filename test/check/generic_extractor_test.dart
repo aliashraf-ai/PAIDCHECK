@@ -76,7 +76,8 @@ void main() {
       'Raast ID: 800000000009',
     ];
     final before = plain.extractText(lines.join('\n')).fields;
-    expect((before.payerName, before.receiptTime), (null, null));
+    expect(before.receiptTime, isNull);
+    expect(before.payerName, 'test payer name', reason: '"Source Acc. Title" is a sender-side label');
     expect(before.amountPaisa, 150000, reason: 'what the specific logic read is kept');
 
     final after = withGeneric.extractText(lines.join('\n')).fields;

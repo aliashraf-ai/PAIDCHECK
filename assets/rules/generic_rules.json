@@ -4,7 +4,7 @@
   "reject_words": ["sent", "paid", "debited", "OTP", "balance", "bill"],
   "reject_phrases": ["transferred to"],
   "tid_labels": ["TID", "Trx ID", "Trx. ID", "Txn ID", "Transaction ID", "Ref", "Reference No", "Raast ID"],
-  "name_labels": ["Received from", "from", "Sender", "Source Acc. Title"],
+  "name_labels": ["Received from", "from", "Sender", "Sent by", "Paid by", "Source Acc. Title"],
   "name_stop_words": ["AC", "Rs", "PKR", "TID", "Ref", "Account", "Acc", "Via", "Mobile", "Your"],
   "networks": ["Raast", "IBFT"],
   "date_formats": [

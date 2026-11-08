@@ -20,6 +20,7 @@ const domainPaths = <String>[
   'check/check_flow.dart',
   'check/generic_extractor.dart',
   'check/receipt_reader.dart',
+  'check/receipt_rows.dart',
   'matcher/',
   // Screenshot OCR: everything except the ML Kit engine and the asset loader.
   'check/image_hash.dart',

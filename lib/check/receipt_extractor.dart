@@ -99,15 +99,9 @@ class ReceiptExtractor {
       for (final v in reader.valuesAfter(labels.payerName, nextLineOk: (l) => !reader.showsAmount(l)))
         if (reader.nameIn(v) case final n?) normaliseName(n)!,
     };
-    // Only when no label gave a name: a bare name line next to the amount.
-    final name = one(
-      ReceiptField.payerName,
-      labelled.isNotEmpty
-          ? labelled
-          : reader.bareNamesNearAmount([
-              for (final r in _rules.networks) ...r.detectionKeywords,
-            ]),
-    );
+    // Sender-side labels only (see receipt_rules.json). A bare line, the header
+    // name or a receiver-side label is never a payer name.
+    final name = one(ReceiptField.payerName, labelled);
 
     final digits = one(ReceiptField.payerDigits, {
       for (final v in reader.valuesAfter(labels.payerDigits)) ..._digitsIn(v),

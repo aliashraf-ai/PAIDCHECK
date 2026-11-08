@@ -39,10 +39,10 @@ class FakeOcr implements OcrEngine {
   int calls = 0;
 
   @override
-  Future<List<String>> recogniseLines(Uint8List imageBytes) async {
+  Future<List<OcrLine>> recogniseLines(Uint8List imageBytes) async {
     calls++;
     if (lines == null) throw StateError('ocr failed');
-    return lines!;
+    return [for (final l in lines!) OcrLine(l)];
   }
 }
 

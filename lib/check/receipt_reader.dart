@@ -1,8 +1,7 @@
 /// Reading helpers for the receipt extractor: the label sets in play, and the
-/// finder of "label: value" pairs (one line or across two) and bare name lines.
+/// finder of "label: value" pairs (one line or across two).
 library;
 
-import '../core/names.dart';
 import 'receipt_rules.dart';
 
 /// The label sets in play: one network's, or every network's.
@@ -70,44 +69,6 @@ class ReceiptReader {
     }
     final name = value.substring(0, cut).replaceFirst(RegExp(r'[\s:\-–,(\[]+$'), '').trim();
     return RegExp(r'[A-Za-z]').hasMatch(name) ? name : null;
-  }
-
-  /// Words that mean a line is a heading or a label, not a person.
-  static const _notNameWords = {
-    'successful', 'success', 'transaction', 'transfer', 'payment', 'received', 'sent', 'amount',
-    'rupees', 'date', 'time', 'completed', 'confirmed', 'status', 'details', 'paid', 'account',
-    'mobile', 'wallet', 'bank', 'money', 'receipt', 'share', 'done', 'thank', 'you', 'to',
-  };
-
-  static final _nameShape = RegExp(r"^[A-Z][A-Za-z'.\-]+(?: [A-Z][A-Za-z'.\-]+){1,3}$");
-
-  /// Standalone person-name lines within two lines of a line showing the
-  /// amount: letters only, two to four capitalised words, and nothing that is
-  /// a label, a network name or a common receipt word. More than one different
-  /// answer means the caller drops it rather than guessing.
-  Set<String> bareNamesNearAmount(List<String> networkKeywords) {
-    bool isName(String line) {
-      if (!_nameShape.hasMatch(line) || isIgnored(line)) return false;
-      if (labels.all.any((l) => _labelMatch(line, l) != null)) return false;
-      final lower = line.toLowerCase();
-      if (networkKeywords.any((k) => lower.contains(k.toLowerCase()))) return false;
-      return !lower.split(' ').any(_notNameWords.contains);
-    }
-
-    final found = <String>{};
-    for (var i = 0; i < lines.length; i++) {
-      final l = lines[i];
-      final isAmountLine = !isIgnored(l) &&
-          RegExp(r'\d').hasMatch(l) &&
-          labels.amount.any((label) => _labelMatch(l, label) != null);
-      if (!isAmountLine) continue;
-      for (var j = i - 2; j <= i + 2; j++) {
-        if (j == i || j < 0 || j >= lines.length || !isName(lines[j])) continue;
-        final n = normaliseName(lines[j]);
-        if (n != null) found.add(n);
-      }
-    }
-    return found;
   }
 
   /// Text following any of [wanted] labels: the rest of the line, or the

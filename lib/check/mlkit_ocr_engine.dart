@@ -18,16 +18,25 @@ class MlKitOcrEngine implements OcrEngine {
   /// randomly named temporary file for the duration of the call and deleted
   /// in `finally`, success or not. The image is never kept (PRD §8.1).
   @override
-  Future<List<String>> recogniseLines(Uint8List imageBytes) async {
+  Future<List<OcrLine>> recogniseLines(Uint8List imageBytes) async {
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}${Platform.pathSeparator}pc_${Random.secure().nextInt(1 << 31)}.img');
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}pc_${Random.secure().nextInt(1 << 31)}.img',
+    );
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     try {
       await file.writeAsBytes(imageBytes, flush: true);
       final result = await recognizer.processImage(InputImage.fromFilePath(file.path));
       return [
         for (final block in result.blocks)
-          for (final line in block.lines) line.text,
+          for (final line in block.lines)
+            OcrLine(
+              line.text,
+              left: line.boundingBox.left,
+              top: line.boundingBox.top,
+              right: line.boundingBox.right,
+              bottom: line.boundingBox.bottom,
+            ),
       ];
     } finally {
       await recognizer.close();
