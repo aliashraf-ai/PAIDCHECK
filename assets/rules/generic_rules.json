@@ -1,8 +1,14 @@
 {
-  "version": 1,
+  "version": 2,
   "incoming_words": ["received", "credited", "got", "deposited"],
-  "reject_words": ["sent", "paid", "debited", "OTP", "balance", "bill"],
-  "reject_phrases": ["transferred to"],
+  "incoming_phrases": ["sent you", "paid you"],
+  "name_before_phrases": ["has sent you", "has paid you", "just sent you", "sent you", "paid you"],
+  "reject_words": ["debited", "deducted", "OTP", "bill"],
+  "reject_phrases": [
+    "sent to", "you sent", "you have sent", "successfully sent", "paid to", "you paid", "you have paid", "transferred to",
+    "balance is", "available balance", "current balance", "account balance", "remaining balance",
+    "one time password", "verification code"
+  ],
   "tid_labels": ["TID", "Trx ID", "Trx. ID", "Txn ID", "Transaction ID", "Ref", "Reference No", "Raast ID"],
   "name_labels": ["Received from", "from", "Sender", "Sent by", "Paid by", "Source Acc. Title"],
   "name_stop_words": ["AC", "Rs", "PKR", "TID", "Ref", "Account", "Acc", "Via", "Mobile", "Your"],

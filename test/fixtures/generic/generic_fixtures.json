@@ -175,5 +175,72 @@
     "title": "SadaPay",
     "text": "Received Rs 500 from Test Sender Name, plus Rs 700 from Test Other Name",
     "expected": { "credit": false, "incoming": true }
+  },
+  {
+    "id": "nayapay_sent_you",
+    "description": "The second real NayaPay shape (fake name): the name comes first, 'sent you' is the direction, and the text only mentions 'balance'",
+    "package": "com.nayapay.app",
+    "title": "Cha-Ching! 🤑",
+    "text": "Test Sender Name sent you Rs. 2. Go ahead, check that balance.",
+    "expected": {
+      "credit": true,
+      "amount": "2",
+      "name": "Test Sender Name",
+      "network": null,
+      "absent": ["tid", "digits"]
+    }
+  },
+  {
+    "id": "invented_has_sent_you",
+    "description": "Invented: 'has sent you', name first, no title",
+    "package": "com.sadapay.app",
+    "title": null,
+    "text": "Test Sender Name has sent you Rs 15. Check your balance in the app.",
+    "expected": { "credit": true, "amount": "15", "name": "Test Sender Name", "network": null, "absent": ["tid", "digits"] }
+  },
+  {
+    "id": "invented_youve_got",
+    "description": "Invented: \"you've got\", the amount before the name",
+    "package": "com.easypaisa.easypaisa",
+    "title": "Easypaisa",
+    "text": "You've got Rs. 40 from Test Sender Name.",
+    "expected": { "credit": true, "amount": "40", "name": "Test Sender Name", "network": null, "absent": ["tid", "digits"] }
+  },
+  {
+    "id": "invented_credited_from",
+    "description": "Invented: 'credited ... from X' with words between the verb and the name",
+    "package": "com.meezan.mbl",
+    "title": null,
+    "text": "Rs 900 has been credited to your account from Test Sender Name. Ref: 12345678",
+    "expected": { "credit": true, "amount": "900", "name": "Test Sender Name", "tid": "12345678", "network": null }
+  },
+  {
+    "id": "neg_balance_is_beside_credit",
+    "description": "A credit followed by a balance statement is ignored",
+    "package": "com.sadapay.app",
+    "title": null,
+    "text": "Rs 5 received from Test Sender Name. Your balance is Rs 9,000.",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_available_balance_colon",
+    "package": "com.sadapay.app",
+    "title": null,
+    "text": "Test Sender Name sent you Rs 10. Available balance: Rs 9,000",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_you_sent",
+    "package": "com.nayapay.app",
+    "title": "NayaPay",
+    "text": "You sent Rs 5 to Test Receiver. Check your balance.",
+    "expected": { "credit": false, "incoming": false }
+  },
+  {
+    "id": "neg_paid_to",
+    "package": "com.easypaisa.easypaisa",
+    "title": null,
+    "text": "Rs 5 paid to Test Shop. Thank you.",
+    "expected": { "credit": false, "incoming": false }
   }
 ]

@@ -7,6 +7,9 @@ import '../core/db/database.dart';
 import '../core/db/mappers.dart';
 import '../core/models/models.dart';
 
+/// A notification without a TID, re-posted within this long, is the same payment.
+const repostWindowMs = 2 * 60 * 1000;
+
 /// drift implementation of [LedgerRepository].
 class DriftLedgerRepository implements LedgerRepository {
   final PaidCheckDatabase _db;
@@ -53,6 +56,25 @@ class DriftLedgerRepository implements LedgerRepository {
               ..where((t) => t.dedupeKey.equals(draft.dedupeKey)))
             .getSingleOrNull();
         if (existing != null) return false;
+
+        // No TID: Android can re-post the same notification with a new post time. The same
+        // package, amount and sender name within two minutes is one payment.
+        final name = draft.senderName;
+        if (draft.transactionId == null && name != null) {
+          final near = await (_db.select(_t)
+                ..where((t) =>
+                    t.sourcePackage.equals(draft.sourcePackage) &
+                    t.amountPaisa.equals(draft.amountPaisa) &
+                    t.senderName.equals(name) &
+                    t.transactionId.isNull() &
+                    t.receivedAt.isBetweenValues(
+                      draft.receivedAt - repostWindowMs,
+                      draft.receivedAt + repostWindowMs,
+                    ))
+                ..limit(1))
+              .get();
+          if (near.isNotEmpty) return false;
+        }
 
         await _db.into(_t).insert(LedgerPaymentsCompanion.insert(
               sourcePackage: draft.sourcePackage,

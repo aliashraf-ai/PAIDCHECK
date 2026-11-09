@@ -41,12 +41,9 @@ class CheckFlowScreen extends ConsumerStatefulWidget {
 
   /// Reopens a stored check on the actions its status allows, with a way to dismiss it.
   const CheckFlowScreen.resume({super.key, required int checkId, required this.onFinish})
-    : source = _noImage,
+    : source = noImageSource,
       nextSource = null,
       resumeCheckId = checkId;
-
-  static Future<ImageIntake> _noImage(ImageSource _) async =>
-      const ImageIntake.failed(ImageIntakeError.nothing);
 
   @override
   ConsumerState<CheckFlowScreen> createState() => _CheckFlowScreenState();
@@ -117,6 +114,7 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
       case IntakeBlocked(:final reason):
         return _blocked(reason);
       case IntakeRead(:final reading):
+        if (reading.looksLikeNotification) return _say(notificationNotReceipt);
         final ex = reading.extraction;
         setState(() {
           _step = 1;

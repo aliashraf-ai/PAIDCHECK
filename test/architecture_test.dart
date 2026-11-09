@@ -19,6 +19,7 @@ const domainPaths = <String>[
   'check/check_evaluator.dart',
   'check/check_flow.dart',
   'check/generic_extractor.dart',
+  'check/notification_look.dart',
   'check/receipt_reader.dart',
   'check/receipt_rows.dart',
   'matcher/',

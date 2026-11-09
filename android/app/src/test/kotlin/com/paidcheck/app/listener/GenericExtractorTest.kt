@@ -179,4 +179,74 @@ class GenericExtractorTest {
         }
         assertEquals(before, inbox.stored.size)
     }
+
+    @Test fun `phrase-based direction reads the name and amount in either order, drops outgoing and balance statements, and still reads a mention of balance`() {
+        fun incoming(text: String, amount: String, name: String) {
+            val g = generic.credit(text)
+            assertNotNull(text, g)
+            assertEquals(text, listOf(amount, name), listOf(g!!.amountRaw, g.senderName))
+        }
+        // Both NayaPay templates (title first) and the JazzCash Raast shape.
+        incoming("Cha-Ching! 🤑 Rs. 3 received from Test Payer Name. Just the kind of notification we like.", "3", "Test Payer Name")
+        incoming("Cha-Ching! 🤑 Test Payer Name sent you Rs. 2. Go ahead, check that balance.", "2", "Test Payer Name")
+        incoming(
+            "Raast Incoming Payment Rs 5.0 received from Test Payer Name AC ***************123456789 in your JazzCash Mobile Account:03001112233 via Raast. TID: 900000000001",
+            "5.0", "Test Payer Name",
+        )
+        incoming("You got Rs 750 from Test Payer Name", "750", "Test Payer Name")
+        incoming("You've got Rs. 40 from Test Payer Name.", "40", "Test Payer Name")
+        incoming("Rs 900 has been credited to your account from Test Payer Name. Ref: 12345678", "900", "Test Payer Name")
+        incoming("Test Payer Name has sent you Rs 15", "15", "Test Payer Name")
+        incoming("Test Payer Name paid you Rs 15.50", "15.50", "Test Payer Name")
+        incoming("PKR 1,200 Test Payer Name sent you", "1,200", "Test Payer Name")
+        incoming("Cha-Ching! Test Payer Name sent you Rs 2", "2", "Test Payer Name")
+        incoming("Cha-Ching! Test Sender Name sent you Rs 2", "2", "Test Sender Name")
+        incoming("Hi.\nTest Payer Name sent you Rs 2", "2", "Test Payer Name")
+        assertNull(generic.credit("sent you Rs 5"))
+        assertNull(generic.credit("test payer name sent you Rs 5"))
+        assertNull(generic.credit("Rs 5 from Test Payer Name sent you Rs 6"))
+
+        for (s in listOf(
+            "You sent Rs 5 to Test Payer Name",
+            "You have sent Rs 5 to Test Payer Name",
+            "Rs 5 paid to Test Shop",
+            "You have paid Rs 5 to Test Shop. Ref: 12345678",
+            "Rs 200 debited from your account. Ref: 12345678",
+            "Rs 3 transferred to Test Payer Name",
+            "RAAST Payment Rs. 3.0 successfully sent to Test Payer Name",
+            "Your OTP is 123456 for Rs 500 you received from Test Payer Name",
+            "Your bill of Rs 1,200 has been received. Ref: 12345678",
+            "Rs 5 received from Test Payer Name. Your balance is Rs 9,000.",
+            "Test Payer Name sent you Rs 10. Available balance: Rs 9,000",
+            "Rs 5 received from Test Payer Name. Current balance Rs 9,000",
+        )) {
+            assertFalse(s, generic.isIncoming(s))
+            assertNull(s, generic.credit(s))
+        }
+        incoming("Test Payer Name sent you Rs 10. Check your balance in the app.", "10", "Test Payer Name")
+        incoming("Rs 10 received from Test Payer Name. Go ahead, check that balance.", "10", "Test Payer Name")
+
+        // Through the pipeline: the second NayaPay template is recorded as amount and name; Gmail never is.
+        val nayapay = "com.nayapay.app"
+        val inbox = FakeInbox()
+        fun pipeline() = NotificationPipeline(
+            consent = FakeConsent(true),
+            policy = WalletPackagePolicy(rules, { setOf(nayapay, "com.google.android.gm") }, { null }, emptySet()),
+            parser = NotificationParser(rules, generic = generic),
+            inbox = inbox,
+            onRecorded = {},
+            clock = { 42L },
+        )
+        val text = "Test Payer Name sent you Rs. 2. Go ahead, check that balance."
+        assertTrue(pipeline().process(Probe(nayapay, text, "Cha-Ching! 🤑", postTime = 555L).notification))
+        val p = inbox.stored.single()
+        assertEquals(
+            listOf("generic_v1", "nayapay", "2", "Test Payer Name", null, null, 555L),
+            listOf(p.ruleId, p.network, p.amountRaw, p.senderName, p.senderDigits, p.transactionId, p.receivedAt),
+        )
+        val mail = Probe("com.google.android.gm", text, "Cha-Ching! 🤑")
+        assertFalse(pipeline().process(mail.notification))
+        assertEquals("email text must never be read", 0, mail.readCalls)
+        assertEquals(1, inbox.stored.size)
+    }
 }

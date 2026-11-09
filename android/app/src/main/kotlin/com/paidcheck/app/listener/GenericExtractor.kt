@@ -10,6 +10,8 @@ import org.json.JSONObject
  */
 class GenericRules(
     val incomingWords: List<String>,
+    val incomingPhrases: List<String>,
+    val nameBeforePhrases: List<String>,
     val rejectWords: List<String>,
     val rejectPhrases: List<String>,
     val tidLabels: List<String>,
@@ -26,6 +28,8 @@ class GenericRules(
             }
             return GenericRules(
                 incomingWords = list("incoming_words"),
+                incomingPhrases = list("incoming_phrases"),
+                nameBeforePhrases = list("name_before_phrases"),
                 rejectWords = list("reject_words"),
                 rejectPhrases = list("reject_phrases"),
                 tidLabels = list("tid_labels"),
@@ -61,6 +65,8 @@ class GenericFields(
 class GenericExtractor(rules: GenericRules) {
     private val ci = RegexOption.IGNORE_CASE
     private val incoming = words(rules.incomingWords)
+    private val incomingPhrase = phrases(rules.incomingPhrases)
+    private val nameBefore = phrases(rules.nameBeforePhrases)
     private val reject = words(rules.rejectWords)
     private val rejectPhrase = phrases(rules.rejectPhrases)
     private val tid = labelled(rules.tidLabels, """\s*[:#\-]?\s*([A-Za-z0-9]{6,40})(?![A-Za-z0-9])""")
@@ -69,11 +75,15 @@ class GenericExtractor(rules: GenericRules) {
     private val networks = rules.networks
 
     /**
-     * Incoming only if it says received/credited/got/deposited and none of
-     * sent/paid/debited/transferred to/OTP/balance/bill.
+     * Phrase-based: incoming only if there is an incoming phrase (received, credited, got, deposited,
+     * "X sent you") and no outgoing phrase ("sent to", "you sent", "paid to", debited, "transferred to"),
+     * no OTP or bill and no balance statement ("balance is", "available balance"). A message that only
+     * mentions "balance" is not a balance statement. The name and the amount may come in either order.
      */
     fun isIncoming(text: String): Boolean =
-        incoming.containsMatchIn(text) && !reject.containsMatchIn(text) && !rejectPhrase.containsMatchIn(text)
+        (incoming.containsMatchIn(text) || incomingPhrase.containsMatchIn(text)) &&
+            !reject.containsMatchIn(text) &&
+            !rejectPhrase.containsMatchIn(text)
 
     /**
      * A notification credit: incoming, with an amount and at least a name or a
@@ -129,10 +139,18 @@ class GenericExtractor(rules: GenericRules) {
 
     private fun nameOf(text: String): String? {
         val seen = LinkedHashMap<String, String>()
+        // "X sent you Rs 2": the name is the capitalised words just before the phrase. Read first, so a
+        // label word inside such a name ("Test Sender Name") is part of the name, not a label.
+        val spans = mutableListOf<IntRange>()
+        for (m in nameBefore.findAll(text)) {
+            val before = nameEndingAt(text.substring(0, m.range.first)) ?: continue
+            seen.putIfAbsent(before.first.lowercase(), before.first)
+            spans += before.second until m.range.first
+        }
         var consumed = 0 // a label word inside a name already read is part of the name
         for (m in nameLabel.findAll(text)) {
             val start = m.range.first
-            if (start < consumed) continue
+            if (start < consumed || spans.any { start in it }) continue
             val end = m.range.last + 1
             val read = nameAfter(text.substring(end)) ?: continue
             seen.putIfAbsent(read.first.lowercase(), read.first)
@@ -141,6 +159,25 @@ class GenericExtractor(rules: GenericRules) {
         return if (seen.size == 1) seen.values.single() else null
     }
 
+    /**
+     * The capitalised words that end [head], read backwards, and where they start. Stops at punctuation,
+     * a digit, a stop word, the start of the line, or any word that is not capitalised.
+     */
+    private fun nameEndingAt(head: String): Pair<String, Int>? {
+        val tokens = TOKEN.findAll(head).toList()
+        val words = ArrayDeque<String>()
+        var next = head.length
+        var i = tokens.size - 1
+        while (i >= 0 && words.size < 6) {
+            val token = tokens[i].value
+            if (head.substring(tokens[i].range.last + 1, next).contains('\n')) break
+            if (!NAME_WORD.matches(token) || token.lowercase() in stops) break
+            words.addFirst(token)
+            next = tokens[i].range.first
+            i--
+        }
+        return if (words.isEmpty()) null else words.joinToString(" ") to next
+    }
     /**
      * Capitalised words only. Stops at a digit, AC, Rs, other stop words,
      * punctuation (the word before it still counts) or "in your", and at the

@@ -145,3 +145,29 @@ Decisions made where the PRD was ambiguous, per §0.6 (pick the most conservativ
 **Follow-up:** the PRD §7.3 / §19 wording above is now out of date. These four wallets are read from guessed formats until real samples are added as verified rules.
 
 **Date:** 2026-10-29
+---
+
+## D13: Re-posted notifications without a TID are one payment; notification screenshots are not checked
+
+**Context:** PRD §6.1 keys a payment without a TID on package, amount, name and post time. Android can re-post a notification with a new post time, so a NayaPay credit (no TID) could be stored twice and give "2 payments look the same" (SCENARIO_REPORT.md). A screenshot of a wallet notification is also not a payment receipt.
+
+**Decision (by instruction):**
+- `insertIfNew` treats a draft with no TID and a sender name as a duplicate when the same package, amount and name (no TID) is already stored within 2 minutes (either side). Payments with a TID keep the `package|tid` key; payments with no name are not merged.
+- A shared screenshot whose text matches a shipped wallet notification rule (credit or reject) is not checked: the person is told "This looks like a notification, not a payment receipt". The free check is already spent by then (the gate runs before OCR, §8.1).
+- A labelled receipt name ends at a full stop, except after an initial or a title ("M.", "Mr.").
+
+**Why it is safe:** the first can only merge two real payments of the same amount from the same name within 2 minutes (the second order would then find no payment); the second and third only make a reading fail to match.
+
+**Date:** 2026-10-29
+
+---
+
+## D14: The generic reader is phrase-based
+
+**Context:** The generic extractor was template-shaped: any of "sent", "paid" or "balance" anywhere rejected a message, so NayaPay's second template ("X sent you Rs. 2. Go ahead, check that balance.") was dropped.
+
+**Decision (by instruction):** direction is read from phrases, in either word order, from `assets/rules/generic_rules.json` (shared by Dart and Kotlin). Incoming: received, credited, got ("you've got"), deposited, "X sent you", "X paid you". Ignored: "sent to", "you sent", "paid to", "you paid", debited, deducted, "transferred to", OTP, bill, and balance statements ("balance is", "available balance", "current balance"). A message that only mentions "balance" is read. The name is the capitalised words after "from" or before "sent you" / "paid you". Gmail and other email apps stay on the deny list, before any reading.
+
+**Limit:** a notification title without punctuation directly before the name ("NayaPay Test Name sent you ...") is read as part of the name, which fails safe (no match).
+
+**Date:** 2026-10-29

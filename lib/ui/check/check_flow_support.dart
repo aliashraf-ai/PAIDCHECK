@@ -115,3 +115,9 @@ Future<void> showLimitPaywall(BuildContext context) => Navigator.of(context).pus
     ),
   ),
 );
+
+/// Shown instead of a check when the screenshot is a wallet notification, not a receipt.
+const notificationNotReceipt = 'This looks like a notification, not a payment receipt';
+
+/// The image source of a reopened check: there is no image.
+Future<ImageIntake> noImageSource(ImageSource _) async => const ImageIntake.failed(ImageIntakeError.nothing);

@@ -67,6 +67,15 @@ class ReceiptReader {
       final m = _labelMatch(value, label);
       if (m != null && m.start < cut) cut = m.start;
     }
+    // A full stop ends the name, unless it follows an initial or a title ("M.", "Mr."): the text after
+    // "Test Name. Just the kind of..." is not part of the name.
+    for (final m in RegExp(r'\S+').allMatches(value.substring(0, cut))) {
+      final word = m.group(0)!;
+      if (word.endsWith('.') && word.length > 3) {
+        cut = m.end - 1;
+        break;
+      }
+    }
     final name = value.substring(0, cut).replaceFirst(RegExp(r'[\s:\-–,(\[]+$'), '').trim();
     return RegExp(r'[A-Za-z]').hasMatch(name) ? name : null;
   }
