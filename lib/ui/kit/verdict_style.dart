@@ -23,8 +23,7 @@ class VerdictStyle {
   });
 
   /// Footer shown on every verdict screen.
-  static const footer =
-      'Based on payment notifications on this phone. If in doubt, confirm in your bank app.';
+  static const footer = 'Based on payment notifications on this phone. If in doubt, confirm in your bank app.';
 
   /// [amount] fills the `{amount}` slot in verdict 3's subtitle, and
   /// [mismatch] / [holdDispatch] pick the variants of verdicts 7 and 2;
@@ -37,6 +36,7 @@ class VerdictStyle {
     bool holdDispatch = false,
     bool gap = false,
     bool linked = false,
+    bool nameMissing = false,
   }) {
     switch (state) {
       case VerdictCode.verifiedMatch:
@@ -65,8 +65,7 @@ class VerdictStyle {
           tint: AppColors.multipleTint,
           icon: LucideIcons.layers,
           title: '2 payments look the same',
-          subtitle:
-              'Both are $amount from the same name. Check your bank app to pick the right one.',
+          subtitle: 'Both are $amount from the same name. Check your bank app to pick the right one.',
         );
       case VerdictCode.receiptAlreadyFulfilled:
         return const VerdictStyle(
@@ -74,8 +73,7 @@ class VerdictStyle {
           tint: AppColors.usedTint,
           icon: LucideIcons.copy,
           title: 'Screenshot already used',
-          subtitle:
-              'This payment was already used for another order. Ask the buyer for a new payment.',
+          subtitle: 'This payment was already used for another order. Ask the buyer for a new payment.',
         );
       case VerdictCode.conflictAlreadyClaimed:
         return const VerdictStyle(
@@ -100,9 +98,21 @@ class VerdictStyle {
           tint: AppColors.predatesTint,
           icon: LucideIcons.history,
           title: 'Sent before setup',
-          subtitle: "This payment is from before PaidCheck was set up, so it can't be checked here. Look in your bank app.",
+          subtitle:
+              "This payment is from before PaidCheck was set up, so it can't be checked here. Look in your bank app.",
         );
       case VerdictCode.noPaymentFound:
+        if (nameMissing) {
+          // Orange, never blue or green: nothing here says the sender matched.
+          // The full sentence naming the payment is the first thing in the body (verdict_body.dart).
+          return const VerdictStyle(
+            color: AppColors.multiple,
+            tint: AppColors.multipleTint,
+            icon: LucideIcons.triangleAlert,
+            title: 'Sender not shown',
+            subtitle: 'Check it yourself first.',
+          );
+        }
         return mismatch
             ? const VerdictStyle(
                 color: AppColors.none,

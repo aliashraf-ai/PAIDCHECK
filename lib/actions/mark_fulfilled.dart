@@ -25,7 +25,10 @@ class MarkFulfilledAction {
         final v = await _c.rerun(check);
         final still = v.matchedPaymentId != null &&
             v.matchedPaymentId == check.matchedPaymentId &&
-            (v.code == VerdictCode.verifiedMatch || (claimed && v.code == VerdictCode.likelyMatch));
+            (v.code == VerdictCode.verifiedMatch ||
+                (claimed &&
+                    (v.code == VerdictCode.likelyMatch ||
+                        v.reason == VerdictReason.senderNameMissing)));
         if (!still) return _c.abort(check, v);
 
         final now = _c.clock.nowMillis();

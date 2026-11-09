@@ -60,6 +60,7 @@ class DesignGallery extends StatelessWidget {
         _Entry('V6 · Sent before setup', (_) => galleryVerdict(Sample.v6())),
         _Entry('V7 · No payment found', (_) => galleryVerdict(Sample.v7())),
         _Entry('V7b · Amount mismatch', (_) => galleryVerdict(Sample.v7b())),
+        _Entry('V7c · Sender not shown', (_) => galleryVerdict(Sample.v7c())),
         _Entry('Order confirmed', (_) => galleryOrderConfirmed()),
         _Entry('Owner PIN · bottom sheet', (_) => galleryPinSheetDemo()),
       ],

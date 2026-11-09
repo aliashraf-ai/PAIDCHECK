@@ -22,6 +22,7 @@ class CheckDetailScreen extends StatelessWidget {
       amount: formatRs(check.amountPaisa ?? 0),
       mismatch: check.reason == VerdictReason.tidAmountMismatch,
       gap: check.reason == VerdictReason.trackingGap,
+      nameMissing: check.reason == VerdictReason.senderNameMissing,
     );
     final lead = checkLead(check);
 

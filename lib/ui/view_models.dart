@@ -103,6 +103,11 @@ class VerdictScreenData {
 
   /// Verdict 6 because PaidCheck wasn't listening at that time.
   final bool gap;
+
+  /// Verdict 7 where the receipt shows no sender but one payment fits: the owner checks it by hand.
+  /// [manualNote] is the sentence that names the payment; null when the payment is not known.
+  final bool nameMissing;
+  final String? manualNote;
   final bool edited;
   final int checkId;
   final int checkedAt;
@@ -137,6 +142,8 @@ class VerdictScreenData {
     this.mismatch = false,
     this.linked = false,
     this.gap = false,
+    this.nameMissing = false,
+    this.manualNote,
     this.edited = false,
     this.ceilingPaisa = 500000,
     this.eyebrow = '',
@@ -159,6 +166,7 @@ enum VerdictAction {
   ownerConfirmInBank,
   checkAgain,
   ownerPickPayment,
+  ownerLinkUnnamed,
   rejectScreenshot,
   viewOriginalOrder,
   ownerChooseOrder,

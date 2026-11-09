@@ -1827,6 +1827,63 @@ void main() {
     assertRows(start);
   });
 
+  test('regression · the real JazzCash notification (upper-case name) and a Raast receipt with extra From/Sender lines is a Likely Match', () async {
+    final start = _rows.length;
+    final w = _World();
+    addTearDown(w.close);
+    // The phone's notification shape: upper-case name, no title needed, own number masked out.
+    _record(
+      'JazzCash notification, upper-case name (verified rule)',
+      'RECORDED',
+      await w.notify(
+        _jazz,
+        'Rs 10.0 received from TEST PAYER NAME AC ***************101226857 in your JazzCash Mobile Account:03170000000 via Raast. TID: 728511463362',
+        title: 'Raast Incoming Payment',
+        at: _receiptAt + 22000,
+      ),
+    );
+    final row = _columns(
+      [
+        ['Amount Sent', 'Rs. 10'],
+        ['Transaction ID', '6AE260BFCA735A088285C408'],
+        ['Source Acc. Title', 'Test Payer Name'],
+        ['Destination Acc. Title', 'Test Receiver Name'],
+        ['Date & Time', '28 Oct 2026 11:31 PM'],
+        ['Channel', 'Raast'],
+        ['Sender Name', 'Test Payer Name'],
+        ['From', 'NayaPay'],
+      ],
+      header: ['Money sent from NayaPay to JazzCash'],
+    );
+    _record(
+      'receipt with a second "Sender Name" row and a "From: NayaPay" row',
+      'LIKELY_MATCH',
+      await w.intake(row, image: 'reg-1'),
+    );
+    final w2 = _World();
+    addTearDown(w2.close);
+    await w2.notify(
+      _jazz,
+      'Rs 10.0 received from TEST PAYER NAME AC ***************101226857 in your JazzCash Mobile Account:03170000000 via Raast. TID: 728511463362',
+      title: 'Raast Incoming Payment',
+      at: _receiptAt + 22000,
+    );
+    _record(
+      'the plain receipt (no extra rows) is the same',
+      'LIKELY_MATCH',
+      await w2.intake(
+        _columns([
+          ['Amount Sent', 'Rs. 10'],
+          ['Transaction ID', '6AE260BFCA735A088285C408'],
+          ['Source Acc. Title', 'Test Payer Name'],
+          ['Date & Time', '28 Oct 2026 11:31 PM'],
+        ]),
+        image: 'reg-2',
+      ),
+    );
+    assertRows(start);
+  });
+
   // Failures section is written by tearDownAll below.
 }
 

@@ -48,6 +48,21 @@ Future<ActionResult?> pickPaymentAndClaim(
   return ref.read(checkActionsProvider).claimLock.run(o.check.id, paymentId: o.candidates[i].id);
 }
 
+/// Owner: link the one payment that fits a receipt which shows no sender name. Only after the owner
+/// has checked the sender in the bank app and entered the PIN.
+Future<ActionResult?> linkUnnamedPayment(BuildContext context, WidgetRef ref, CheckOutcome o) async {
+  final paymentId = o.check.matchedPaymentId;
+  if (paymentId == null) return const ActionRefused(RefusalReason.notAllowed);
+  final sure = await confirmInBankThenPin(
+    context,
+    title: 'Link this payment',
+    body: "The receipt doesn't show the sender's name. Only link it after you have checked in your bank app who sent it.",
+    button: 'I checked the sender in my bank app',
+  );
+  if (!sure) return null;
+  return ref.read(checkActionsProvider).claimLock.run(o.check.id, paymentId: paymentId);
+}
+
 /// Owner: release the linked payment because the order was cancelled.
 Future<ActionResult?> unlinkWithPin(BuildContext context, WidgetRef ref, CheckOutcome o) async {
   final ok = await showOwnerPinSheet(context, message: 'Unlinking a payment is an owner action.');

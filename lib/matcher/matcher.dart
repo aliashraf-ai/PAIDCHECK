@@ -41,6 +41,7 @@ Verdict match({
   return _reuse(receipt, imageSha256, usedReceipts, priorChecks, selfCheckId) ??
       _byTransactionId(receipt, payments, selfCheckId) ??
       _composite(receipt, payments, now, settings, selfCheckId) ??
+      _senderNotShown(receipt, payments, selfCheckId) ??
       _noMatch(receipt, ledgerStartAt, now, settings, gaps);
 }
 
@@ -186,6 +187,35 @@ Verdict? _composite(
   return null;
 }
 
+// ───────── Step C2: the receipt does not show the sender ─────────
+
+/// How close a payment's arrival must be to the time printed on a receipt that shows no sender name.
+const senderNotShownWindowMs = 10 * 60 * 1000;
+
+/// A receipt with an amount and a time but no (readable) sender name cannot meet the exact-name rule.
+/// If exactly one unclaimed payment has that exact amount within 10 minutes of the printed time, the
+/// owner is shown it to verify by hand: still "no payment found" (never green or blue), with the reason
+/// and the payment attached. Zero or several fits leave the plain verdict.
+Verdict? _senderNotShown(ReceiptFields receipt, List<LedgerPayment> payments, int? selfCheckId) {
+  final amount = receipt.amountPaisa;
+  final t = receipt.receiptTime;
+  if (amount == null || t == null || !isNameMasked(receipt.payerName)) return null;
+
+  final fits = payments
+      .where((p) =>
+          p.amountPaisa == amount &&
+          (p.receivedAt - t).abs() <= senderNotShownWindowMs &&
+          !doDigitsConflict(p.senderDigits, receipt.payerDigits) &&
+          (p.status == PaymentStatus.unclaimed ||
+              (p.status == PaymentStatus.claimed && p.claimedByCheckId == selfCheckId)))
+      .toList();
+  if (fits.length != 1) return null;
+  return Verdict(
+    code: VerdictCode.noPaymentFound,
+    reason: VerdictReason.senderNameMissing,
+    matchedPaymentId: fits.single.id,
+  );
+}
 // ───────── Step D: nothing matched ─────────
 
 Verdict _noMatch(

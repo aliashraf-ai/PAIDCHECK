@@ -22,14 +22,21 @@ class ClaimLockAction {
         if (_c.changed(check, v)) return _c.abort(check, v);
 
         final picked = paymentId != null;
+        // "The receipt doesn't show the sender": the owner links the one payment shown, by hand.
+        final manual = picked &&
+            v.code == VerdictCode.noPaymentFound &&
+            v.reason == VerdictReason.senderNameMissing &&
+            v.matchedPaymentId == paymentId;
         final ok = picked
-            ? v.code == VerdictCode.multipleCandidates && v.candidatePaymentIds.contains(paymentId)
+            ? manual ||
+                (v.code == VerdictCode.multipleCandidates && v.candidatePaymentIds.contains(paymentId))
             : v.code == VerdictCode.likelyMatch && v.matchedPaymentId != null;
         if (!ok) return const ActionRefused(RefusalReason.notAllowed);
 
         final id = picked ? paymentId : v.matchedPaymentId!;
         await _c.ledger.claim(id, check.id);
-        if (picked) {
+        // A manual link keeps its orange verdict: nothing here says the name matched.
+        if (picked && !manual) {
           await _c.checks.updateVerdict(
             check.id,
             verdict: Verdict(code: VerdictCode.likelyMatch, matchedPaymentId: id),

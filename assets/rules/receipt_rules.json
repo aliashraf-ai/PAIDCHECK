@@ -2,7 +2,8 @@
   "version": 1,
   "common_labels": {
     "tid_labels": ["TID", "Trx ID", "Txn ID", "Transaction ID", "Ref", "Reference No", "Raast ID"],
-    "payer_name_labels": ["Source Acc. Title", "From", "Sender", "Sent by", "Paid by"]
+    "payer_name_labels": ["Source Acc. Title", "From", "Sender", "Sent by", "Paid by"],
+    "payer_name_primary_labels": ["Source Acc. Title"]
   },
   "networks": {
     "jazzcash": {

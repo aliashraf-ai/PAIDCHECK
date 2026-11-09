@@ -53,10 +53,7 @@ List<Widget> verdictBody(VerdictScreenData data) {
     case VerdictCode.multipleCandidates:
       return [
         ...edited,
-        const Padding(
-          padding: EdgeInsets.only(bottom: 10, left: 2),
-          child: Overline('Possible matches'),
-        ),
+        const Padding(padding: EdgeInsets.only(bottom: 10, left: 2), child: Overline('Possible matches')),
         for (final c in data.candidates) ...[
           AppCard(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -75,9 +72,7 @@ List<Widget> verdictBody(VerdictScreenData data) {
           ),
           const SizedBox(height: 10),
         ],
-        const NoteBanner(
-          'Open your bank app, find the right one, then ask the owner to select it.',
-        ),
+        const NoteBanner('Open your bank app, find the right one, then ask the owner to select it.'),
       ];
 
     case VerdictCode.receiptAlreadyFulfilled:
@@ -85,9 +80,7 @@ List<Widget> verdictBody(VerdictScreenData data) {
         ...edited,
         _mainCard(data),
         const SizedBox(height: 12),
-        const NoteBanner(
-          'Buyers sometimes send an old screenshot by mistake. Ask politely for the new one.',
-        ),
+        const NoteBanner('Buyers sometimes send an old screenshot by mistake. Ask politely for the new one.'),
       ];
 
     case VerdictCode.conflictAlreadyClaimed:
@@ -128,6 +121,33 @@ List<Widget> verdictBody(VerdictScreenData data) {
       ];
 
     case VerdictCode.noPaymentFound:
+      if (data.nameMissing) {
+        return [
+          ...edited,
+          NoteBanner(
+            data.manualNote ??
+                "Receipt doesn't show the sender's name. A payment of this amount arrived around that time. "
+                    "Ask the buyer to expand 'Additional Information' and resend, or confirm yourself.",
+            icon: LucideIcons.triangleAlert,
+            tone: NoteTone.warning,
+          ),
+          const SizedBox(height: 12),
+          _mainCard(data),
+          const SizedBox(height: 12),
+          if (data.linked)
+            const NoteBanner(
+              'This payment is linked to the order. Confirm the order once you have checked the sender, '
+              'or unlink the payment if the order was cancelled.',
+              icon: LucideIcons.link,
+            )
+          else
+            const NoteBanner(
+              'Only link it after you have checked the sender in your bank app. Linking needs your PIN.',
+              icon: LucideIcons.triangleAlert,
+              tone: NoteTone.warning,
+            ),
+        ];
+      }
       if (data.mismatch) {
         return [
           ...edited,
@@ -138,16 +158,8 @@ List<Widget> verdictBody(VerdictScreenData data) {
               children: [
                 const Overline('Compare'),
                 const SizedBox(height: 8),
-                KvRow(
-                  'Screenshot says',
-                  formatRs(data.screenshotAmountPaisa ?? 0),
-                  valueColor: AppColors.none,
-                ),
-                KvRow(
-                  'Actually received',
-                  formatRs(data.actualAmountPaisa ?? 0),
-                  valueColor: AppColors.verified,
-                ),
+                KvRow('Screenshot says', formatRs(data.screenshotAmountPaisa ?? 0), valueColor: AppColors.none),
+                KvRow('Actually received', formatRs(data.actualAmountPaisa ?? 0), valueColor: AppColors.verified),
                 const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Divider()),
                 KvRow('Transaction ID', data.transactionId ?? '—', mono: true),
               ],

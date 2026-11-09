@@ -228,8 +228,10 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
         });
         final again = await (await _flow).recheck(id);
         if (again != null) _show(again);
-      case VerdictAction.ownerPickPayment:
-        final r = await pickPaymentAndClaim(context, ref, o);
+      case VerdictAction.ownerPickPayment || VerdictAction.ownerLinkUnnamed:
+        final r = a == VerdictAction.ownerLinkUnnamed
+            ? await linkUnnamedPayment(context, ref, o)
+            : await pickPaymentAndClaim(context, ref, o);
         if (r != null) await _apply(r, done: leave);
       case VerdictAction.rejectScreenshot:
         await _apply(await act.reject.run(id), done: leave);

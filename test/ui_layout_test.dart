@@ -58,6 +58,8 @@ void main() {
     'V6': Sample.v6(),
     'V7': Sample.v7(),
     'V7b': Sample.v7b(),
+    'V7c': Sample.v7c(),
+    'V7c linked': Sample.v7c(linked: true),
   };
 
   group('verdict screens fit every size and 1.3x text', () {

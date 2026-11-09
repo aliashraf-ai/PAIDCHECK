@@ -34,9 +34,9 @@ class ReceiptExtraction {
   });
 
   const ReceiptExtraction.failed()
-      : fields = const ReceiptFields(),
-        ambiguous = const {},
-        ocrFailed = true;
+    : fields = const ReceiptFields(),
+      ambiguous = const {},
+      ocrFailed = true;
 
   bool get tidUnclear => ambiguous.contains(ReceiptField.tid);
 
@@ -44,9 +44,7 @@ class ReceiptExtraction {
   /// were each read as one unambiguous value, so the verdict can be shown
   /// without the review form.
   bool get fastPath =>
-      !ocrFailed &&
-      fields.amountPaisa != null &&
-      (fields.tid != null || fields.payerName != null);
+      !ocrFailed && fields.amountPaisa != null && (fields.tid != null || fields.payerName != null);
 
   @override
   String toString() => 'ReceiptExtraction(redacted)';
@@ -88,17 +86,24 @@ class ReceiptExtractor {
         ..._tidsIn(v, rules).map(normaliseTid).whereType<String>(),
     });
 
-    final amounts = <int>{
-      for (final v in reader.valuesAfter(labels.amount)) ..._amountsIn(v),
-    };
+    final amounts = <int>{for (final v in reader.valuesAfter(labels.amount)) ..._amountsIn(v)};
     if (amounts.length > 1) ambiguous.add(ReceiptField.amount);
 
     // A name value stops at the first digit, currency word or TID label, and a
     // label's next line is never taken if it shows an amount.
-    final labelled = {
-      for (final v in reader.valuesAfter(labels.payerName, nextLineOk: (l) => !reader.showsAmount(l)))
-        if (reader.nameIn(v) case final n?) normaliseName(n)!,
+    // A wallet or bank name ("Sent from NayaPay to JazzCash") is not a person.
+    final networkWords = [
+      for (final r in _rules.networks) ...r.detectionKeywords.map((k) => k.toLowerCase()),
+    ];
+    Set<String> namesAfter(List<String> wanted) => {
+      for (final v in reader.valuesAfter(wanted, nextLineOk: (l) => !reader.showsAmount(l)))
+        if (reader.nameIn(v) case final n?)
+          if (!networkWords.any(n.toLowerCase().contains)) normaliseName(n)!,
     };
+    // A name after the account-title label ("Source Acc. Title") is the paying account itself and wins
+    // over a looser label ("From", "Sender") that reads something else.
+    final primary = namesAfter(labels.payerNamePrimary);
+    final labelled = primary.isNotEmpty ? primary : namesAfter(labels.payerName);
     // Sender-side labels only (see receipt_rules.json). A bare line, the header
     // name or a receiver-side label is never a payer name.
     final name = one(ReceiptField.payerName, labelled);
@@ -119,7 +124,9 @@ class ReceiptExtractor {
     // left empty, never one it found ambiguous, and never a balance line.
     final g = generic?.fields(lines.where((l) => !reader.isIgnored(l)).join('\n'));
     bool open(ReceiptField f) => !ambiguous.contains(f);
-    final genericAmount = amounts.isEmpty && open(ReceiptField.amount) ? parseAmountToPaisa(g?.amountRaw) : null;
+    final genericAmount = amounts.isEmpty && open(ReceiptField.amount)
+        ? parseAmountToPaisa(g?.amountRaw)
+        : null;
 
     return ReceiptExtraction(
       fields: ReceiptFields(
@@ -142,7 +149,9 @@ class ReceiptExtractor {
   (PaymentNetwork?, List<NetworkRules>, bool) _detectNetwork(List<String> lines) {
     final hits = <NetworkRules>[
       for (final r in _rules.networks)
-        if (r.detectionKeywords.any((k) => lines.any((l) => l.toLowerCase().contains(k.toLowerCase()))))
+        if (r.detectionKeywords.any(
+          (k) => lines.any((l) => l.toLowerCase().contains(k.toLowerCase())),
+        ))
           r,
     ];
     final nets = hits.map((r) => r.network).toSet();

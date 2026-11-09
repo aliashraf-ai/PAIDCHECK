@@ -185,8 +185,11 @@ rebuildRows -> ReceiptExtractor (+ generic) -> CheckFlow/matcher -> CheckActions
 | 177 | Gmail with the template-2 text | not recorded | not recorded | PASS |
 | 178 | ledger rows after all of those | 0 | 0 | PASS |
 | 179 | "X sent you Rs 5. Check your balance." is still a payment | RECORDED | RECORDED | PASS |
+| 180 | JazzCash notification, upper-case name (verified rule) | RECORDED | RECORDED | PASS |
+| 181 | receipt with a second "Sender Name" row and a "From: NayaPay" row | LIKELY_MATCH | LIKELY_MATCH | PASS |
+| 182 | the plain receipt (no extra rows) is the same | LIKELY_MATCH | LIKELY_MATCH | PASS |
 
-179 of 179 passed, 0 failed.
+182 of 182 passed, 0 failed.
 
 Notes
 - Two buyers can both be shown a match until the seller links or confirms one order; the second order is stopped at the action,

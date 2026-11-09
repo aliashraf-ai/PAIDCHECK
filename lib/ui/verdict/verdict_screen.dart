@@ -48,6 +48,7 @@ class VerdictScreen extends StatelessWidget {
       holdDispatch: data.holdDispatch,
       gap: data.gap,
       linked: data.linked,
+      nameMissing: data.nameMissing,
     );
 
     return SecureScope(

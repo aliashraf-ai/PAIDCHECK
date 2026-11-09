@@ -25,6 +25,8 @@ VerdictScreenData buildVerdictData(CheckOutcome o, AppSettings settings) {
     List<CandidateView> candidates = const [],
     List<OrderView> orders = const [],
     bool mismatch = false,
+    bool nameMissing = false,
+    String? manualNote,
   }) => VerdictScreenData(
     state: state,
     checkId: c.id,
@@ -34,6 +36,8 @@ VerdictScreenData buildVerdictData(CheckOutcome o, AppSettings settings) {
     mismatch: mismatch,
     linked: c.status == CheckStatus.claimed,
     gap: c.verdictReason == VerdictReason.trackingGap,
+    nameMissing: nameMissing,
+    manualNote: manualNote,
     edited: c.fieldsEdited,
     ceilingPaisa: settings.ceilingPaisa,
     eyebrow: eyebrow,
@@ -145,6 +149,29 @@ VerdictScreenData buildVerdictData(CheckOutcome o, AppSettings settings) {
         ],
       );
     case VerdictCode.noPaymentFound:
+      if (c.verdictReason == VerdictReason.senderNameMissing) {
+        return data(
+          nameMissing: true,
+          manualNote: p == null
+              ? null
+              : "Receipt doesn't show the sender's name. A ${formatRs(p.amountPaisa)} payment from "
+                    '${displayName(p.senderName).toUpperCase()} arrived at ${_hhmm(p.receivedAt)}. '
+                    "Ask the buyer to expand 'Additional Information' and resend, or confirm yourself.",
+          eyebrow: 'From the screenshot',
+          sections: [
+            [
+              if (c.receiptAmountPaisa != null) ('Amount', formatRs(c.receiptAmountPaisa!)),
+              if (c.receiptTime != null) ('Time on screenshot', formatDayClock(c.receiptTime!)),
+              ('Sender', 'Not shown'),
+            ],
+            [
+              if (p != null) ('Payment from', displayName(p.senderName)),
+              if (p != null) ('Received', formatDayClock(p.receivedAt)),
+              if (wallet != null) ('Via', wallet),
+            ],
+          ],
+        );
+      }
       return data(
         mismatch: c.verdictReason == VerdictReason.tidAmountMismatch,
         eyebrow: 'From the screenshot',
@@ -157,4 +184,11 @@ VerdictScreenData buildVerdictData(CheckOutcome o, AppSettings settings) {
         ],
       );
   }
+}
+
+/// 24-hour "01:53", the way the payment notification shows it.
+String _hhmm(int millis) {
+  final dt = toLocalDisplay(millis);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(dt.hour)}:${two(dt.minute)}';
 }

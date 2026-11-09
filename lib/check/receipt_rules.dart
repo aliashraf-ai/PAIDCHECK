@@ -13,6 +13,10 @@ class NetworkRules {
   final List<String> tidLabels;
   final List<String> amountLabels;
   final List<String> payerNameLabels;
+
+  /// Labels that name the paying account itself ("Source Acc. Title"). A name read after one of these
+  /// wins over a name read after a looser label ("From", "Sender") that disagrees with it.
+  final List<String> payerNamePrimaryLabels;
   final List<String> payerDigitsLabels;
   final List<String> dateFormats;
 
@@ -30,6 +34,7 @@ class NetworkRules {
     required this.tidLabels,
     required this.amountLabels,
     required this.payerNameLabels,
+    this.payerNamePrimaryLabels = const [],
     required this.payerDigitsLabels,
     required this.dateFormats,
     this.tidPattern,
@@ -44,9 +49,9 @@ class NetworkRules {
     Map<String, dynamic> common = const {},
   }) {
     List<String> list(String key) => {
-          ...?(json[key] as List?)?.whereType<String>(),
-          ...?(common[key] as List?)?.whereType<String>(),
-        }.toList();
+      ...?(json[key] as List?)?.whereType<String>(),
+      ...?(common[key] as List?)?.whereType<String>(),
+    }.toList();
     final pattern = json['tid_pattern'];
     return NetworkRules(
       network: PaymentNetwork.fromString(id),
@@ -54,6 +59,7 @@ class NetworkRules {
       tidLabels: list('tid_labels'),
       amountLabels: list('amount_labels'),
       payerNameLabels: list('payer_name_labels'),
+      payerNamePrimaryLabels: list('payer_name_primary_labels'),
       payerDigitsLabels: list('payer_digits_labels'),
       dateFormats: list('date_formats'),
       tidPattern: pattern is String ? RegExp(pattern) : null,

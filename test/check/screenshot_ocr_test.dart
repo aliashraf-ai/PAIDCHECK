@@ -284,4 +284,42 @@ void main() {
     expect(debug.debugText, 'Rs 1,500.00\nTID: ABC123456789');
     expect(debug.toString(), isNot(contains('1,500')));
   });
+
+  test('10 · the paying account keeps its name when the receipt has other From/Sender lines, wallet names, or "Sender Name"', () {
+    const core =
+        'Amount Sent: Rs. 10\nTransaction ID: 6AE260BFCA735A088285C408\nSource Acc. Title: Test Payer Name\n'
+        'Destination Acc. Title: Test Receiver\nDate & Time: 29 Oct 2026 01:53 AM\nChannel: Raast';
+    String? nameOf(String text) => extractor().extractText(text).fields.payerName;
+    final want = normaliseName('Test Payer Name');
+
+    expect(nameOf(core), want);
+    // Before: each of these made two different candidates, so the name was dropped and the check could not match.
+    expect(
+      nameOf('Money sent from NayaPay to JazzCash\n$core'),
+      want,
+      reason: 'a wallet name is not a person',
+    );
+    expect(nameOf('From: NayaPay\n$core'), want);
+    expect(
+      nameOf('$core\nSender Name: Test Payer Name'),
+      want,
+      reason: '"Name:" after the label is not part of the name',
+    );
+    expect(
+      nameOf('$core\nFrom: Test P.'),
+      want,
+      reason: 'the account-title name wins over a looser label',
+    );
+    expect(nameOf('$core\nSender: Someone Else'), want);
+    // "Sender Name" / "Sender Account Title" on their own are read without the label words.
+    expect(nameOf('Rs. 10\nSender Name: Test Payer Name'), want);
+    expect(nameOf('Rs. 10\nSender Account Title: Test Payer Name'), want);
+
+    // Without an account-title line, two different loose labels are still a conflict: nothing is guessed.
+    expect(nameOf('Rs. 10\nFrom: Test Ali\nSender: Test Sara'), isNull);
+    // Two different account-title names are a conflict too.
+    expect(nameOf('Rs. 10\nSource Acc. Title: Test Ali\nSource Acc. Title: Test Sara'), isNull);
+    // A name that is only a wallet name is nothing.
+    expect(nameOf('Rs. 10\nFrom: NayaPay'), isNull);
+  });
 }

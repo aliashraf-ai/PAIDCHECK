@@ -9,15 +9,17 @@ class ReceiptLabels {
   final List<String> tid;
   final List<String> amount;
   final List<String> payerName;
+  final List<String> payerNamePrimary;
   final List<String> payerDigits;
   final List<String> dateFormats;
 
   ReceiptLabels(List<NetworkRules> rules)
-      : tid = _union(rules, (r) => r.tidLabels),
-        amount = _union(rules, (r) => r.amountLabels),
-        payerName = _union(rules, (r) => r.payerNameLabels),
-        payerDigits = _union(rules, (r) => r.payerDigitsLabels),
-        dateFormats = _union(rules, (r) => r.dateFormats);
+    : tid = _union(rules, (r) => r.tidLabels),
+      amount = _union(rules, (r) => r.amountLabels),
+      payerName = _union(rules, (r) => r.payerNameLabels),
+      payerNamePrimary = _union(rules, (r) => r.payerNamePrimaryLabels),
+      payerDigits = _union(rules, (r) => r.payerDigitsLabels),
+      dateFormats = _union(rules, (r) => r.dateFormats);
 
   static List<String> _union(List<NetworkRules> rules, List<String> Function(NetworkRules) pick) =>
       {for (final r in rules) ...pick(r)}.toList();
@@ -41,11 +43,19 @@ class ReceiptReader {
       line.contains(':') || labels.all.any((label) => _labelMatch(line, label) != null);
 
   RegExpMatch? _labelMatch(String line, String label) => RegExp(
-        '(?<![A-Za-z0-9])${RegExp.escape(label)}(?![A-Za-z0-9])',
-        caseSensitive: false,
-      ).firstMatch(line);
+    '(?<![A-Za-z0-9])${RegExp.escape(label)}(?![A-Za-z0-9])',
+    caseSensitive: false,
+  ).firstMatch(line);
 
-  static final _currency = RegExp(r'(?<![A-Za-z])(?:rs|pkr|rupees?|₨)\.?(?![A-Za-z])', caseSensitive: false);
+  static final _currency = RegExp(
+    r'(?<![A-Za-z])(?:rs|pkr|rupees?|₨)\.?(?![A-Za-z])',
+    caseSensitive: false,
+  );
+
+  static final _labelWords = RegExp(
+    r'^(?:name|acc(?:ount)?\.?\s*title|title)\b\s*[:\-–]?\s*',
+    caseSensitive: false,
+  );
 
   /// A digit or a currency word: this line carries an amount (or an ID).
   bool showsAmount(String line) => RegExp(r'\d').hasMatch(line) || _currency.hasMatch(line);
@@ -53,7 +63,9 @@ class ReceiptReader {
   /// The person's name at the start of [value]: cut before the first token
   /// holding a digit, the first currency word, or a TID label. Null if no
   /// letters are left.
-  String? nameIn(String value) {
+  String? nameIn(String rawValue) {
+    // "Sender Name: X" and "Sender Account Title: X": the label word after the label is not the name.
+    final value = rawValue.replaceFirst(_labelWords, '');
     var cut = value.length;
     for (final m in RegExp(r'\S+').allMatches(value)) {
       if (RegExp(r'\d').hasMatch(m.group(0)!)) {

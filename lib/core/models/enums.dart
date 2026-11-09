@@ -124,7 +124,11 @@ enum VerdictReason {
 
   /// Predates Ledger because the receipt time falls in a period when
   /// PaidCheck may not have been listening.
-  trackingGap('TRACKING_GAP');
+  trackingGap('TRACKING_GAP'),
+
+  /// No payment found by name, but the receipt shows no sender and exactly one unclaimed payment
+  /// has its amount within 10 minutes: the owner verifies it by hand. Never green or blue.
+  senderNameMissing('SENDER_NAME_MISSING');
 
   final String code;
 

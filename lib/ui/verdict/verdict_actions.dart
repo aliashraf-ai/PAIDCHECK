@@ -68,6 +68,13 @@ List<Widget> verdictActions(VerdictScreenData data, ValueChanged<VerdictAction> 
         ghost('Not now', VerdictAction.notNow),
       ];
     case VerdictCode.noPaymentFound:
+      if (data.nameMissing) {
+        return [
+          primary('Owner: link this payment', VerdictAction.ownerLinkUnnamed),
+          secondary('Check again', VerdictAction.checkAgain),
+          danger('Reject screenshot', VerdictAction.rejectScreenshot),
+        ];
+      }
       return data.mismatch
           ? [
               danger('Reject screenshot', VerdictAction.rejectScreenshot),
