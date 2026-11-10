@@ -1,0 +1,5 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- PaidCheck icon: a check inside a shield, on the app's ink colour (ink900 #0E1525). -->
+<resources>
+    <color name="ic_launcher_background">#0E1525</color>
+</resources>
