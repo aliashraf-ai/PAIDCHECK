@@ -159,21 +159,19 @@ class Sample {
         ],
       );
 
-  /// Verdict 7 where the receipt shows no sender but one payment fits (orange, owner links by hand).
   static VerdictScreenData v7c({bool linked = false}) => VerdictScreenData(
         state: VerdictCode.noPaymentFound,
         nameMissing: true,
         linked: linked,
-        checkId: 128,
-        checkedAt: checkedAt,
-        amountPaisa: 1000,
+        checkId: 128, checkedAt: checkedAt, amountPaisa: 1000,
+        manualName: 'RAWAL ABBAS',
+        manualTime: 'Today, 1:53 AM',
         manualNote:
             "Receipt doesn't show the sender's name. A Rs 10 payment from RAWAL ABBAS arrived at 01:53. "
             "Ask the buyer to expand 'Additional Information' and resend, or confirm yourself.",
-        eyebrow: 'From the screenshot',
+        eyebrow: 'On the screenshot',
         sections: const [
-          [('Amount', 'Rs 10'), ('Time on screenshot', 'Today, 1:53 AM'), ('Sender', 'Not shown')],
-          [('Payment from', 'Rawal Abbas'), ('Received', 'Today, 1:53 AM'), ('Via', 'Bank transfer')],
+          [('Amount', 'Rs 10'), ('Time', 'Today, 1:53 AM'), ('Sender', 'Not shown'), ('Via', 'Bank transfer')],
         ],
       );
 

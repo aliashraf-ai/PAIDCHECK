@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
+import 'resend_request.dart';
 
 // ───────── body ─────────
 
@@ -132,7 +133,9 @@ List<Widget> verdictBody(VerdictScreenData data) {
             tone: NoteTone.warning,
           ),
           const SizedBox(height: 12),
-          _mainCard(data),
+          _manualCard(data),
+          const SizedBox(height: 12),
+          const ResendButton(),
           const SizedBox(height: 12),
           if (data.linked)
             const NoteBanner(
@@ -211,6 +214,35 @@ Widget _mainCard(VerdictScreenData data) {
         ] else
           const SizedBox(height: 8),
         ...children,
+      ],
+    ),
+  );
+}
+
+/// The orange state's main card: who sent the payment that fits, how much, and when it arrived, all big,
+/// then what the screenshot did show.
+Widget _manualCard(VerdictScreenData data) {
+  return AppCard(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Overline('Payment that arrived'),
+        const SizedBox(height: 8),
+        if (data.manualName != null) Text(data.manualName!, style: AppText.display),
+        const SizedBox(height: 4),
+        Text(formatRs(data.amountPaisa), style: AppText.amount),
+        if (data.manualTime != null) ...[
+          const SizedBox(height: 4),
+          Text(data.manualTime!, style: AppText.h1),
+        ],
+        const SizedBox(height: 12),
+        const Divider(),
+        const SizedBox(height: 6),
+        Overline(data.eyebrow),
+        const SizedBox(height: 6),
+        for (final s in data.sections)
+          for (final r in s) KvRow(r.$1, r.$2),
       ],
     ),
   );

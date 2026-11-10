@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paidcheck/actions/action_result.dart';
 import 'package:paidcheck/bridge/host_port.dart';
@@ -8,6 +9,7 @@ import 'package:paidcheck/core/models/models.dart';
 import 'package:paidcheck/ui/kit/tokens.dart';
 import 'package:paidcheck/ui/kit/verdict_style.dart';
 import 'package:paidcheck/ui/verdict/verdict_data_builder.dart';
+import 'package:paidcheck/ui/verdict/resend_request.dart';
 import 'package:paidcheck/ui/verdict/verdict_screen.dart';
 import 'package:paidcheck/ui/view_models.dart';
 
@@ -160,6 +162,31 @@ void main() {
       ]) {
         expect(find.text(never), findsNothing, reason: never);
       }
+      // The payer, the amount and the time are the big text on the card.
+      expect(find.text('RAWAL ABBAS'), findsOneWidget);
+      expect(find.text('Rs 10'), findsWidgets);
+      expect(find.textContaining('1:53 AM'), findsWidgets);
+      final bigName = tester.widget<Text>(find.text('RAWAL ABBAS'));
+      expect(bigName.style!.fontSize, greaterThanOrEqualTo(28));
+
+      // "Ask buyer to resend" copies one message, English then Urdu.
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await tester.ensureVisible(find.text('Ask buyer to resend'));
+      await tester.tap(find.text('Ask buyer to resend'));
+      await tester.pump();
+      expect(copied, [resendMessage]);
+      expect(resendMessage, startsWith(resendMessageEnglish));
+      expect(resendMessage, endsWith(resendMessageUrdu));
+      expect(RegExp(r'[\u0600-\u06FF]').hasMatch(resendMessageUrdu), isTrue);
+      expect(resendMessageEnglish, contains('Additional Information'));
+      expect(resendMessage, isNot(contains('Rs')), reason: 'no payment details go into the message');
+      expect(find.text('Message copied: English and Urdu'), findsOneWidget);
+
       await tester.tap(find.text('Owner: link this payment'));
       expect(tapped, VerdictAction.ownerLinkUnnamed, reason: 'the screen asks for the owner PIN before linking');
 

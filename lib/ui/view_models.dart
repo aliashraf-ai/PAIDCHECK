@@ -108,6 +108,10 @@ class VerdictScreenData {
   /// [manualNote] is the sentence that names the payment; null when the payment is not known.
   final bool nameMissing;
   final String? manualNote;
+
+  /// The payment that fits, shown big: who sent it and when it arrived.
+  final String? manualName;
+  final String? manualTime;
   final bool edited;
   final int checkId;
   final int checkedAt;
@@ -144,6 +148,8 @@ class VerdictScreenData {
     this.gap = false,
     this.nameMissing = false,
     this.manualNote,
+    this.manualName,
+    this.manualTime,
     this.edited = false,
     this.ceilingPaisa = 500000,
     this.eyebrow = '',

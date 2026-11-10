@@ -27,6 +27,8 @@ VerdictScreenData buildVerdictData(CheckOutcome o, AppSettings settings) {
     bool mismatch = false,
     bool nameMissing = false,
     String? manualNote,
+    String? manualName,
+    String? manualTime,
   }) => VerdictScreenData(
     state: state,
     checkId: c.id,
@@ -38,6 +40,8 @@ VerdictScreenData buildVerdictData(CheckOutcome o, AppSettings settings) {
     gap: c.verdictReason == VerdictReason.trackingGap,
     nameMissing: nameMissing,
     manualNote: manualNote,
+    manualName: manualName,
+    manualTime: manualTime,
     edited: c.fieldsEdited,
     ceilingPaisa: settings.ceilingPaisa,
     eyebrow: eyebrow,
@@ -157,16 +161,14 @@ VerdictScreenData buildVerdictData(CheckOutcome o, AppSettings settings) {
               : "Receipt doesn't show the sender's name. A ${formatRs(p.amountPaisa)} payment from "
                     '${displayName(p.senderName).toUpperCase()} arrived at ${_hhmm(p.receivedAt)}. '
                     "Ask the buyer to expand 'Additional Information' and resend, or confirm yourself.",
-          eyebrow: 'From the screenshot',
+          manualName: p == null ? null : displayName(p.senderName).toUpperCase(),
+          manualTime: p == null ? null : formatDayClock(p.receivedAt),
+          eyebrow: 'On the screenshot',
           sections: [
             [
               if (c.receiptAmountPaisa != null) ('Amount', formatRs(c.receiptAmountPaisa!)),
-              if (c.receiptTime != null) ('Time on screenshot', formatDayClock(c.receiptTime!)),
+              if (c.receiptTime != null) ('Time', formatDayClock(c.receiptTime!)),
               ('Sender', 'Not shown'),
-            ],
-            [
-              if (p != null) ('Payment from', displayName(p.senderName)),
-              if (p != null) ('Received', formatDayClock(p.receivedAt)),
               if (wallet != null) ('Via', wallet),
             ],
           ],
