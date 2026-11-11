@@ -171,3 +171,28 @@ Decisions made where the PRD was ambiguous, per §0.6 (pick the most conservativ
 **Limit:** a notification title without punctuation directly before the name ("NayaPay Test Name sent you ...") is read as part of the name, which fails safe (no match).
 
 **Date:** 2026-10-29
+
+---
+
+## D15: Release signing, version and backup rules
+
+**Context:** the release build used the debug key. PRD §19.1 wants a release signed with its own key, and §12.9 wants nothing backed up or transferred.
+
+**Decision:**
+- The release key lives outside the repository: `~/.paidcheck-signing/key.properties` and `paidcheck-release.jks` (or the folder in `PAIDCHECK_SIGNING_DIR`). `android/app/build.gradle.kts` reads it. Without it the release build falls back to the debug key, so an unsigned-by-us build cannot pass as shippable. `*.jks`, `*.keystore`, `key.properties` and `/release/` are git-ignored. **Back the keystore up**: if it is lost, an update to an installed app is impossible.
+- The first release is **v1.0.0** (build 1), from `pubspec.yaml`. The APK is copied to `release/PaidCheck-v1.0.0.apk`.
+- `android:dataExtractionRules` (Android 12+) and `android:fullBackupContent` (older) exclude every domain from cloud backup and device-to-device transfer, on top of `allowBackup=false`.
+- `minSdk` is 26, so the adaptive icon (`mipmap-anydpi-v26`) is the only launcher icon; the Flutter default PNGs are removed.
+- R8 is left at the Flutter default. A proguard-rules file was tried and removed: the "Couldn't open that image" seen in a release test on the emulator came from a `file://` share (no read grant), not from minification.
+
+**Date:** 2026-10-29
+
+---
+
+## D16: Manual-verify state for a receipt that shows no sender
+
+**Context:** the exact-name rule cannot run when the receipt has no readable sender name (for example the NayaPay Raast receipt with "Additional Information" collapsed).
+
+**Decision (by instruction):** with an amount and a printed time but no name, and exactly one unclaimed payment of that exact amount within 10 minutes (either side, inclusive), the verdict stays **No payment found** with the reason `SENDER_NAME_MISSING` and that payment attached. The screen is orange (never blue or green), shows the payer, amount and time big, a sentence naming the payment, and an "Ask buyer to resend" button that copies one English and Urdu message. The owner can link the payment only after a bank-app confirmation and the PIN; the link keeps the orange verdict and Confirm order still works. Zero or several fits keep the current verdicts. This is the eighth presentation of verdict 7, not an eighth verdict.
+
+**Date:** 2026-10-29

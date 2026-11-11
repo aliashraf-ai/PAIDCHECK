@@ -1,7 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// The release keystore lives outside the repository (default: ~/.paidcheck-signing, or the folder in the
+// PAIDCHECK_SIGNING_DIR environment variable) as key.properties plus the .jks it points to. Without it the
+// release build falls back to the debug key, so it cannot be mistaken for a shippable APK (see DECISIONS.md D15).
+val signingProps = Properties().apply {
+    val dir = System.getenv("PAIDCHECK_SIGNING_DIR") ?: "${System.getProperty("user.home")}/.paidcheck-signing"
+    val f = File(dir, "key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -22,9 +33,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (signingProps.isNotEmpty()) {
+            create("release") {
+                storeFile = File(signingProps.getProperty("storeFile"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }

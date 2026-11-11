@@ -57,3 +57,9 @@ server/node_modules/
 server/.wrangler/
 server/.dev.vars
 server/.dryrun/
+
+# release builds and signing material (the keystore itself lives outside the repo)
+/release/
+*.jks
+*.keystore
+key.properties
