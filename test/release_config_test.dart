@@ -37,7 +37,12 @@ void main() {
     expect(gradle, isNot(contains('storePassword = "')));
     expect(gradle, isNot(contains('keyPassword = "')));
     expect(gradle, isNot(contains('minifyEnabled')), reason: 'R8 stays at the Flutter default');
-    expect(File('android/app/proguard-rules.pro').existsSync(), isFalse);
+    // The only R8 rules are "ignore the optional script packs" lines: nothing is kept or changed.
+    final rulesPro = _read('android/app/proguard-rules.pro')
+        .split('\n')
+        .where((l) => l.trim().isNotEmpty && !l.startsWith('#'));
+    expect(rulesPro.every((l) => l.startsWith('-dontwarn com.google.mlkit.vision.text.')), isTrue);
+    expect(gradle, contains('proguard-rules.pro'));
     final ignore = _read('.gitignore');
     for (final pattern in ['/release/', '*.jks', '*.keystore', 'key.properties']) {
       expect(ignore, contains(pattern));
