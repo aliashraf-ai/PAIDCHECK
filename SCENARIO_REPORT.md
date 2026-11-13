@@ -188,8 +188,17 @@ rebuildRows -> ReceiptExtractor (+ generic) -> CheckFlow/matcher -> CheckActions
 | 180 | JazzCash notification, upper-case name (verified rule) | RECORDED | RECORDED | PASS |
 | 181 | receipt with a second "Sender Name" row and a "From: NayaPay" row | LIKELY_MATCH | LIKELY_MATCH | PASS |
 | 182 | the plain receipt (no extra rows) is the same | LIKELY_MATCH | LIKELY_MATCH | PASS |
+| 183 | receipt: amount | 900 | 900 | PASS |
+| 184 | receipt: TID | 728513633168 | 728513633168 | PASS |
+| 185 | receipt: time | 1793225520000 | 1793225520000 | PASS |
+| 186 | receipt: payer name (the receiver is not the payer) | null | null | PASS |
+| 187 | receipt: not mistaken for a notification | false | false | PASS |
+| 188 | the same "transferred to" text as a notification | not recorded | not recorded | PASS |
+| 189 | JazzCash notification, same TID | RECORDED | RECORDED | PASS |
+| 190 | the receipt, checked after the notification | VERIFIED_MATCH | VERIFIED_MATCH | PASS |
+| 191 | same TID, amount Rs 90 | NO_PAYMENT_FOUND (TID_AMOUNT_MISMATCH) | NO_PAYMENT_FOUND (TID_AMOUNT_MISMATCH) | PASS |
 
-182 of 182 passed, 0 failed.
+191 of 191 passed, 0 failed.
 
 Notes
 - Two buyers can both be shown a match until the seller links or confirms one order; the second order is stopped at the action,

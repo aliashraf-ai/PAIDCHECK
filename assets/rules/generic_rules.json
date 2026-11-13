@@ -22,6 +22,10 @@
     "dd/MM/yyyy HH:mm",
     "dd-MM-yyyy HH:mm",
     "dd MMM yyyy, HH:mm",
-    "dd MMM yyyy HH:mm"
+    "dd MMM yyyy HH:mm",
+    "MMMM D,yyyy at HH:mm",
+    "MMMM D, yyyy at HH:mm",
+    "MMMM D,yyyy at hh:mm AMPM",
+    "MMMM D, yyyy at hh:mm AMPM"
   ]
 }

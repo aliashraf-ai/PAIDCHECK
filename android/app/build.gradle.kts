@@ -47,7 +47,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // R8 off: with it on, ML Kit text recognition failed to start in the release build (NullPointerException in the
+            // recognizer's constructor) and no receipt was read. See DECISIONS.md D15.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

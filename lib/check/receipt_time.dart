@@ -1,7 +1,7 @@
 /// Parses the date/time printed on a receipt using the rule file's format
 /// strings (PRD §8.3 `date_formats`). Pure, no `intl`.
 ///
-/// Supported tokens: `yyyy`, `MMM` (Jan..Dec), `MM`, `dd` (two digits), `D` (one or two),
+/// Supported tokens: `yyyy`, `MMMM` (January..December), `MMM` (Jan..Dec), `MM`, `dd` (two digits), `D` (one or two),
 /// `HH` (24-hour), `hh` (12-hour, one or two digits, needs `AMPM`), `mm`, `ss`, `AMPM`.
 /// A space in a format matches any run of spaces. Everything else is matched literally.
 library;
@@ -18,6 +18,11 @@ class _Compiled {
   _Compiled(this.regex, this.tokens);
 }
 
+const _fullMonths = {
+  'january': 1, 'february': 2, 'march': 3, 'april': 4, 'may': 5, 'june': 6,
+  'july': 7, 'august': 8, 'september': 9, 'october': 10, 'november': 11, 'december': 12,
+};
+
 final _cache = <String, _Compiled>{};
 
 _Compiled _compile(String format) => _cache.putIfAbsent(format, () {
@@ -26,7 +31,7 @@ _Compiled _compile(String format) => _cache.putIfAbsent(format, () {
       var i = 0;
       while (i < format.length) {
         String? token;
-        for (final t in const ['yyyy', 'MMM', 'MM', 'dd', 'HH', 'hh', 'mm', 'ss', 'AMPM', 'D']) {
+        for (final t in const ['yyyy', 'MMMM', 'MMM', 'MM', 'dd', 'HH', 'hh', 'mm', 'ss', 'AMPM', 'D']) {
           if (format.startsWith(t, i)) {
             token = t;
             break;
@@ -40,6 +45,7 @@ _Compiled _compile(String format) => _cache.putIfAbsent(format, () {
         tokens.add(token);
         buf.write(switch (token) {
           'yyyy' => r'(\d{4})',
+          'MMMM' => r'([A-Za-z]{3,9})',
           'MMM' => r'([A-Za-z]{3})',
           'AMPM' => r'(AM|PM)',
           'D' || 'hh' => r'(\d{1,2})',
@@ -70,6 +76,10 @@ Iterable<int> parseReceiptTimes(String line, String format, int utcOffsetMinutes
       switch (c.tokens[i]) {
         case 'yyyy':
           year = int.parse(v);
+        case 'MMMM':
+          final n = _fullMonths[v.toLowerCase()];
+          if (n == null) valid = false;
+          month = n ?? 1;
         case 'MMM':
           final n = _months[v.toLowerCase()];
           if (n == null) valid = false;

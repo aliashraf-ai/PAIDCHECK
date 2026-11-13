@@ -1884,6 +1884,74 @@ void main() {
     assertRows(start);
   });
 
+  test('receipt · "Rs. 9.00 transferred to X" is read in full (the outgoing filter is for notifications only) and a JazzCash notification with the same TID is Verified', () async {
+    final start = _rows.length;
+    const tid = '728513633168';
+    final receipt = [
+      const OcrLine('October 29,2026 at 03:12'),
+      const OcrLine('Rs. 9.00 transferred to Test Receiver Name'),
+      const OcrLine('Transaction Amount Rs. 9.00'),
+      const OcrLine('TID $tid'),
+    ];
+
+    // What is read from the receipt: the amount once, the TID, the time, and no payer (the receiver is not one).
+    final w = _World();
+    addTearDown(w.close);
+    w.ocr.lines = receipt;
+    final f = (await w.reader.read(Uint8List.fromList(utf8.encode('r9')))).extraction.fields;
+    _record('receipt: amount', '900', '${f.amountPaisa}');
+    _record('receipt: TID', tid, '${f.tid}');
+    // 29 Oct 2026 03:12 in Pakistan is 28 Oct 22:12 UTC.
+    _record('receipt: time', DateTime.utc(2026, 10, 28, 22, 12).millisecondsSinceEpoch.toString(), '${f.receiptTime}');
+    _record('receipt: payer name (the receiver is not the payer)', 'null', '${f.payerName}');
+    _record(
+      'receipt: not mistaken for a notification',
+      'false',
+      '${(await w.reader.read(Uint8List.fromList(utf8.encode('r9')))).looksLikeNotification}',
+    );
+
+    // The same words as a notification are an outgoing payment and are ignored.
+    _record(
+      'the same "transferred to" text as a notification',
+      'not recorded',
+      (await w.notify(_jazz, 'Rs. 9.00 transferred to Test Receiver Name TID $tid', at: _receiptAt)) == 'RECORDED'
+          ? 'RECORDED'
+          : 'not recorded',
+    );
+
+    // The JazzCash notification with the same TID: Verified (the TID and the amount match).
+    _record(
+      'JazzCash notification, same TID',
+      'RECORDED',
+      await w.notify(
+        _jazz,
+        'Rs 9.0 received from TEST PAYER NAME AC ***************101226857 in your JazzCash Mobile Account:03170000000 via Raast. TID: $tid',
+        title: 'Raast Incoming Payment',
+        at: DateTime.utc(2026, 10, 28, 22, 12, 30).millisecondsSinceEpoch,
+      ),
+    );
+    w.r.clock.now = DateTime.utc(2026, 10, 28, 22, 20).millisecondsSinceEpoch;
+    _record(
+      'the receipt, checked after the notification',
+      'VERIFIED_MATCH',
+      await w.intake(receipt, image: 'r9-check'),
+    );
+
+    // A receipt whose amount differs is still never green.
+    final wrong = [
+      receipt[0],
+      const OcrLine('Rs. 90.00 transferred to Test Receiver Name'),
+      const OcrLine('Transaction Amount Rs. 90.00'),
+      receipt[3],
+    ];
+    _record(
+      'same TID, amount Rs 90',
+      'NO_PAYMENT_FOUND (TID_AMOUNT_MISMATCH)',
+      await w.intake(wrong, image: 'r9-wrong'),
+    );
+    assertRows(start);
+  });
+
   // Failures section is written by tearDownAll below.
 }
 

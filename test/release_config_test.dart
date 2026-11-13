@@ -36,13 +36,12 @@ void main() {
     expect(gradle, contains('PAIDCHECK_SIGNING_DIR'));
     expect(gradle, isNot(contains('storePassword = "')));
     expect(gradle, isNot(contains('keyPassword = "')));
-    expect(gradle, isNot(contains('minifyEnabled')), reason: 'R8 stays at the Flutter default');
-    // The only R8 rules are "ignore the optional script packs" lines: nothing is kept or changed.
-    final rulesPro = _read('android/app/proguard-rules.pro')
-        .split('\n')
-        .where((l) => l.trim().isNotEmpty && !l.startsWith('#'));
-    expect(rulesPro.every((l) => l.startsWith('-dontwarn com.google.mlkit.vision.text.')), isTrue);
-    expect(gradle, contains('proguard-rules.pro'));
+    // R8 is off in release: with it on, ML Kit text recognition crashed on start (NullPointerException in the
+    // recognizer's constructor) and no receipt was read. Nothing is minified, shrunk or obfuscated.
+    expect(gradle, contains('isMinifyEnabled = false'));
+    expect(gradle, contains('isShrinkResources = false'));
+    expect(gradle, isNot(contains('proguardFiles')));
+    expect(File('android/app/proguard-rules.pro').existsSync(), isFalse);
     final ignore = _read('.gitignore');
     for (final pattern in ['/release/', '*.jks', '*.keystore', 'key.properties']) {
       expect(ignore, contains(pattern));

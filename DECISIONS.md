@@ -183,7 +183,7 @@ Decisions made where the PRD was ambiguous, per §0.6 (pick the most conservativ
 - The first release is **v1.0.0** (build 1), from `pubspec.yaml`. The APK is copied to `release/PaidCheck-v1.0.0.apk`.
 - `android:dataExtractionRules` (Android 12+) and `android:fullBackupContent` (older) exclude every domain from cloud backup and device-to-device transfer, on top of `allowBackup=false`.
 - `minSdk` is 26, so the adaptive icon (`mipmap-anydpi-v26`) is the only launcher icon; the Flutter default PNGs are removed.
-- R8 stays at the Flutter default plus `android/app/proguard-rules.pro`, which only ignores the optional Chinese, Devanagari, Japanese and Korean text-recognition packs the plugin names (without it the release build stops with "Missing classes detected while running R8"). Nothing is kept or changed. The "Couldn't open that image" seen in an emulator release test came from a `file://` share with no read grant, not from minification.
+- **R8 is off in release** (`isMinifyEnabled = false`, `isShrinkResources = false`). With it on, the release build's ML Kit text recognizer failed to start (a `NullPointerException` in the recognizer's constructor, seen in logcat from the phone) and no receipt was read, in debug it worked. Without R8 the optional-script-pack `-dontwarn` rules are not needed either, so `proguard-rules.pro` is gone. The earlier "Couldn't open that image" in an emulator test was a separate matter (a `file://` share with no read grant).
 
 **Date:** 2026-10-29
 
