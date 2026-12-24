@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../agent/gemini_planner.dart';
 import '../../agent/investigator.dart';
@@ -20,10 +21,36 @@ class InvestigationScreen extends ConsumerStatefulWidget {
 }
 
 class _InvestigationScreenState extends ConsumerState<InvestigationScreen> {
-  static const _key = String.fromEnvironment('GEMINI_API_KEY');
-  late final Future<Investigation> _result = _run();
+  static const _buildKey = String.fromEnvironment('GEMINI_API_KEY');
+  static const _storage = FlutterSecureStorage();
+  static const _keyName = 'gemini_api_key';
+
+  final _keyInput = TextEditingController();
+  late Future<Investigation> _result = _run();
+
+  @override
+  void dispose() {
+    _keyInput.dispose();
+    super.dispose();
+  }
+
+  /// Saves the typed key (empty removes it) and investigates again.
+  Future<void> _saveKey() async {
+    final key = _keyInput.text.trim();
+    if (key.isEmpty) {
+      await _storage.delete(key: _keyName);
+    } else {
+      await _storage.write(key: _keyName, value: key);
+    }
+    _keyInput.clear();
+    if (!mounted) return;
+    setState(() {
+      _result = _run();
+    });
+  }
 
   Future<Investigation> _run() async {
+    final key = await _storage.read(key: _keyName) ?? _buildKey;
     final check = await ref.read(checkRepositoryProvider).byId(widget.checkId);
     if (check == null) throw StateError('Check not found');
     return Investigator(
@@ -34,7 +61,7 @@ class _InvestigationScreenState extends ConsumerState<InvestigationScreen> {
     ).run(
       check,
       now: ref.read(trustedClockProvider).nowMillis(),
-      planner: _key.isEmpty ? null : const GeminiPlanner(_key),
+      planner: key.isEmpty ? null : GeminiPlanner(key),
     );
   }
 
@@ -71,6 +98,21 @@ class _InvestigationScreenState extends ConsumerState<InvestigationScreen> {
                   ),
                 ],
               ],
+              const SizedBox(height: 24),
+              TextField(
+                controller: _keyInput,
+                obscureText: true,
+                enableSuggestions: false,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Gemini API key',
+                  helperText: 'Stored on this phone. Save empty to remove it.',
+                ),
+              ),
+              TextButton(
+                onPressed: snapshot.connectionState == ConnectionState.done ? _saveKey : null,
+                child: const Text('Save key and investigate'),
+              ),
             ],
           );
         },
