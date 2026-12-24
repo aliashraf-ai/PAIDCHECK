@@ -5,6 +5,7 @@ import '../../core/models/models.dart';
 import '../kit/kit.dart';
 import '../view_models.dart';
 import 'history_screen.dart' show checkLead;
+import 'investigation_screen.dart';
 
 /// Check #N (L2): verdict, details and what happened when.
 class CheckDetailScreen extends StatelessWidget {
@@ -53,6 +54,12 @@ class CheckDetailScreen extends StatelessWidget {
       title: 'Check #${check.id}',
       onBack: () => Navigator.of(context).maybePop(),
       actions: [
+        if (check.status == CheckStatus.open)
+          AppButton(
+            label: 'Investigate with agent',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => InvestigationScreen(checkId: check.id))),
+          ),
         if (check.status == CheckStatus.claimed && onUnlink != null)
           AppButton(
             label: 'Unlink payment (order cancelled)',

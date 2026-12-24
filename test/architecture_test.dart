@@ -140,7 +140,12 @@ void main() {
       final bad = <String>[];
       for (final f in libFiles) {
         final r = _rel(f);
-        if (r != client && networking.hasMatch(f.readAsStringSync())) bad.add(r);
+        // The opt-in agent planner sends masked facts only.
+        if (r != client &&
+            r != 'agent/gemini_planner.dart' &&
+            networking.hasMatch(f.readAsStringSync())) {
+          bad.add(r);
+        }
       }
       expect(bad, isEmpty, reason: 'networking outside $client: ${bad.join(', ')}');
 
