@@ -9,6 +9,7 @@ import '../../check/check_flow.dart';
 import '../../core/models/models.dart';
 import '../../state/providers.dart';
 import '../history/check_detail_screen.dart';
+import '../history/investigation_screen.dart';
 import '../kit/kit.dart';
 import '../verdict/owner_pin_sheet.dart';
 import '../verdict/verdict_data_builder.dart';
@@ -284,6 +285,13 @@ class _CheckFlowScreenState extends ConsumerState<CheckFlowScreen> {
           data: buildVerdictData(o, settings),
           onAction: _onAction,
           security: ref.read(screenSecurityProvider),
+          onInvestigate: canEdit
+              ? () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => InvestigationScreen(checkId: o.check.id),
+                    ),
+                  )
+              : null,
           onEditDetails: canEdit ? () => _edit(o) : null,
           onDismiss: widget.resumeCheckId != null && o.check.status != CheckStatus.rejected
               ? () => _dismiss(o)

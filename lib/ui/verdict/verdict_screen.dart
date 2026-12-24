@@ -27,6 +27,9 @@ class VerdictScreen extends StatelessWidget {
   /// fresh verdict keeps the exact PRD actions. Null hides it.
   final VoidCallback? onDismiss;
 
+  /// "Investigate with agent"; null hides it (only open checks get it).
+  final VoidCallback? onInvestigate;
+
   final ScreenSecurity security;
 
   const VerdictScreen({
@@ -36,6 +39,7 @@ class VerdictScreen extends StatelessWidget {
     this.onEditDetails,
     this.editLabel = 'Edit details',
     this.onDismiss,
+    this.onInvestigate,
     this.security = const ChannelHost(),
   });
 
@@ -84,6 +88,14 @@ class VerdictScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (onInvestigate != null) ...[
+                          OutlinedButton.icon(
+                            onPressed: onInvestigate,
+                            icon: const Icon(LucideIcons.search, size: 18),
+                            label: const Text('Investigate with agent'),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         ...verdictBody(data),
                         if (onEditDetails != null)
                           Align(
