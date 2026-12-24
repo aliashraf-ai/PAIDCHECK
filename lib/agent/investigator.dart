@@ -27,6 +27,12 @@ class Investigation {
 }
 
 /// Chooses the next tool. Returns the tool name and its arguments, or null.
+/// A planner error whose text is safe to show on screen.
+class PlannerFailure implements Exception {
+  const PlannerFailure(this.why);
+  final String why;
+}
+
 abstract interface class AgentPlanner {
   Future<(String, Map<String, Object?>)?> next(
       String caseSummary, List<(String, Map<String, Object?>, Map<String, Object?>)> done);
@@ -83,8 +89,11 @@ class Investigator {
           done.add((name, args, await call(name)));
         }
         steps.add('Model did not finish. Using on-device rules.');
-      } catch (_) {
-        steps.add('Model unreachable. Using on-device rules.');
+      } on PlannerFailure catch (e) {
+        steps.add('Model unreachable (${e.why}). Using on-device rules.');
+      } catch (e) {
+        // Type only: other errors can echo request values.
+        steps.add('Model unreachable (${e.runtimeType}). Using on-device rules.');
       }
     }
 

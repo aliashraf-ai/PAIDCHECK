@@ -2,6 +2,7 @@
 /// is built with --dart-define=GEMINI_API_KEY=... Only masked facts are sent.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -86,7 +87,14 @@ class GeminiPlanner implements AgentPlanner {
       })));
       final response = await request.close().timeout(const Duration(seconds: 30));
       final body = await response.transform(utf8.decoder).join();
-      if (response.statusCode != 200) throw const HttpException('Gemini request failed');
+      if (response.statusCode != 200) {
+        // Status and Google's own message, so the screen can say what went wrong.
+        var detail = '';
+        try {
+          detail = '${(jsonDecode(body) as Map)['error']['message']}';
+        } catch (_) {}
+        throw PlannerFailure('HTTP ${response.statusCode} $detail'.replaceAll(apiKey, '***'));
+      }
       final content = (jsonDecode(body) as Map)['candidates'][0]['content'] as Map;
       // One tool per turn keeps the history simple: keep only the first call.
       final part = (content['parts'] as List).firstWhere((p) => p['functionCall'] != null);
@@ -99,6 +107,12 @@ class GeminiPlanner implements AgentPlanner {
         call['name'] as String,
         Map<String, Object?>.from(call['args'] as Map? ?? const {})
       );
+    } on SocketException {
+      throw const PlannerFailure('no network connection');
+    } on HandshakeException {
+      throw const PlannerFailure('secure connection failed');
+    } on TimeoutException {
+      throw const PlannerFailure('timed out');
     } finally {
       client.close(force: true);
     }
