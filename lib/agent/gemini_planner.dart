@@ -40,6 +40,8 @@ class GeminiPlanner implements AgentPlanner {
   // The model's own turns are kept as returned (they may carry thought signatures).
   static final _turns = Expando<List<Object?>>();
 
+  static Object? _callId(Object? turn) => ((turn as Map)['parts'] as List).first['functionCall']['id'];
+
   @override
   Future<(String, Map<String, Object?>)?> next(String caseSummary,
       List<(String, Map<String, Object?>, Map<String, Object?>)> done) async {
@@ -57,7 +59,12 @@ class GeminiPlanner implements AgentPlanner {
           'role': 'user',
           'parts': [
             {
-              'functionResponse': {'name': done[i].$1, 'response': done[i].$3}
+              'functionResponse': {
+                // Echo the call's id so the model can pair result with request.
+                if (_callId(turns[i]) != null) 'id': _callId(turns[i]),
+                'name': done[i].$1,
+                'response': done[i].$3,
+              }
             }
           ]
         },
