@@ -85,6 +85,10 @@ class GeminiPlanner implements AgentPlanner {
           ]
         },
         'contents': contents,
+        // The default is medium; low answers sooner and is enough to pick a tool.
+        'generationConfig': {
+          'thinkingConfig': {'thinkingLevel': 'low'}
+        },
         'tools': [
           {'functionDeclarations': _tools}
         ],
@@ -92,7 +96,7 @@ class GeminiPlanner implements AgentPlanner {
           'functionCallingConfig': {'mode': 'ANY'}
         },
       })));
-      final response = await request.close().timeout(const Duration(seconds: 30));
+      final response = await request.close().timeout(const Duration(seconds: 90));
       final body = await response.transform(utf8.decoder).join();
       if (response.statusCode != 200) {
         // Status and Google's own message, so the screen can say what went wrong.
